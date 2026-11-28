@@ -76,14 +76,17 @@ class ToolActions(
 @Composable
 fun ToolScreen(viewModel: ToolsViewModel, actions: ToolActions) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val draft by viewModel.draft.collectAsStateWithLifecycle()
     val kind = viewModel.kind
     Scaffold(topBar = { AppTopBar(stringResource(kind.title), onBack = actions.onBack) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val result = state.result
             val error = state.error
+            val review = draft
             when {
                 state.busy -> Busy(kind, state.percent, viewModel::cancelWork)
-                result != null -> ResultView(result, actions)
+                result != null -> ResultView(result, actions, onReview = review?.let { viewModel::backToReview })
+                review != null -> CleanReview(viewModel, review)
                 error != null -> ErrorState(error) {
                     Button(onClick = viewModel::clearError, shape = MaterialTheme.shapes.small) {
                         Text(stringResource(R.string.action_back))
@@ -118,7 +121,7 @@ private fun Busy(kind: ToolKind, percent: Int?, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun ResultView(result: ToolResult, actions: ToolActions) {
+private fun ResultView(result: ToolResult, actions: ToolActions, onReview: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screenPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -148,6 +151,7 @@ private fun ResultView(result: ToolResult, actions: ToolActions) {
                 SideButton(R.string.action_open, Modifier.weight(1f)) { actions.onOpen(result) }
             }
         }
+        if (onReview != null) SideButton(R.string.clean_edit_pages, Modifier.fillMaxWidth(), onReview)
     }
 }
 

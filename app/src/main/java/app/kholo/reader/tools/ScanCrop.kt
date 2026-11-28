@@ -70,7 +70,24 @@ private const val INK_GROUND = 0.7f
 /** Kaagaz ka ujalapan photo ke beech ke itne hisse se seekhte hain. */
 private const val MIDDLE = 0.2f
 private const val BRIGHT_PART = 0.9f
-private const val MAX_TRIES = 40
+private const val MAX_TRIES = 80
+
+/**
+ * Ek photo me kai alag kaagaz (aaju-baaju do bill) har ek alag page bante hain. Har ek pakka apna kaagaz ho: ghere
+ * ka itna hissa asli kinaari, itna bada, itni syahi wala, aur doosron se lagbhag alag. Judi hui copy ya kitaab ek
+ * hi page rehti hai: uska bahari ghera ek kaagaz hai aur dono aadhe use bhar dete hain.
+ */
+private const val MAX_SHEETS = 4
+private const val MIN_SHEET_SHARE = 0.06f
+private const val EXTRA_REAL = 0.45f
+private const val MIN_SHEET_INK = 0.08f
+private const val MAX_OVERLAP = 0.15f
+private const val CONTAINER_SHARE = 0.8f
+private const val OVERLAP_GRID = 16
+
+/** Alag kaagazon ke beech farsh hota hai: kaagaz se saaf gehra. */
+private const val FLOOR_SHARE = 0.75f
+private const val FLOOR_MIN = 0.05f
 
 /** Lagbhag barabar ghere wale do dabbon me bada jeete: aadha mod kaagaz nahi. */
 private const val AREA_BONUS = 0.5f
@@ -105,6 +122,7 @@ private const val FIT_SPREAD = 2.5f
 private const val INSET = 0.004f
 
 private const val CORNERS = 4
+private const val HALF_SHARE = 0.5f
 private const val BLUR_SPAN = 3
 private const val FULL_TURN_DEGREES = 360f
 private const val HALF_TURN_DEGREES = 180f
@@ -116,14 +134,76 @@ private const val CENTRE = 0.5f
  * Is chhoti tasveer me kaagaz ke chaar kone (x0, y0 ... x3, y3: upar-baayan, upar-daayan, neeche-daayan,
  * neeche-baayan), ya null jab kaatna nahi: saaf kaagaz nahi mila, ya photo pehle se sirf kaagaz hai.
  */
-internal fun findPaper(argb: IntArray, width: Int, height: Int): FloatArray? {
+internal fun findPaper(argb: IntArray, width: Int, height: Int): FloatArray? =
+    findPapers(argb, width, height).firstOrNull()
+
+/**
+ * Photo ke saare alag kaagaz, padhne ke kram me (upar se neeche ki panktiyan, har pankti baayen se daayen). Kaatne
+ * ko kuch na ho to khaali. Judi hui copy ya kitaab ek hi kaagaz aati hai.
+ */
+internal fun findPapers(argb: IntArray, width: Int, height: Int): List<FloatArray> {
     val photo = CropPhoto(argb, width, height)
-    val best = photo.bestSheet(photo.houghLines() + photo.borders()) ?: return null
-    val fitted = best.map { line -> if (line.border) line else photo.refit(line) ?: line }
-    return cornersOf(fitted, width, height)
-        ?.takeIf { looksLikeSheet(it, width, height) }
-        ?.let { inset(it, minOf(width, height) * INSET) }
+    val chosen = photo.chooseSheets(photo.sheetShapes(photo.houghLines() + photo.borders()))
+    val minShare = if (chosen.size > 1) MIN_SHEET_SHARE else MIN_PAPER_SHARE
+    val found = chosen.mapNotNull { shape ->
+        val fitted = shape.four.map { line -> if (line.border) line else photo.refit(line) ?: line }
+        cornersOf(fitted, width, height)
+            ?.takeIf { looksLikeSheet(it, width, height, minShare) }
+            ?.let { inset(it, minOf(width, height) * INSET) }
+    }
+    return readingOrder(found)
 }
+
+/** Panktiyan upar se, pankti ke andar baayen se. */
+private fun readingOrder(sheets: List<FloatArray>): List<FloatArray> {
+    fun top(c: FloatArray) = (0 until CORNERS).minOf { c[it * 2 + 1] }
+    fun bottom(c: FloatArray) = (0 until CORNERS).maxOf { c[it * 2 + 1] }
+    fun left(c: FloatArray) = (0 until CORNERS).minOf { c[it * 2] }
+    return sheets.sortedWith { a, b ->
+        val shared = minOf(bottom(a), bottom(b)) - maxOf(top(a), top(b))
+        val sameRow = shared > HALF_SHARE * minOf(bottom(a) - top(a), bottom(b) - top(b))
+        if (sameRow) left(a).compareTo(left(b)) else top(a).compareTo(top(b))
+    }
+}
+
+/** Bindu chaar konon wale dabbe ke andar hai. */
+private fun insideQuad(corners: List<Spot>, x: Float, y: Float): Boolean {
+    var positive = 0
+    var negative = 0
+    for (at in 0 until CORNERS) {
+        val p = corners[at]
+        val q = corners[(at + 1) % CORNERS]
+        val cross = (q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)
+        if (cross > 0) {
+            positive++
+        } else if (cross < 0) {
+            negative++
+        }
+    }
+    return positive == 0 || negative == 0
+}
+
+/** Dabbe [p] ka kitna hissa dabbe [q] ke andar hai. */
+private fun coverage(p: List<Spot>, q: List<Spot>): Float {
+    val left = p.minOf { it.x }
+    val right = p.maxOf { it.x }
+    val top = p.minOf { it.y }
+    val bottom = p.maxOf { it.y }
+    var inP = 0
+    var inBoth = 0
+    for (i in 0 until OVERLAP_GRID) {
+        for (j in 0 until OVERLAP_GRID) {
+            val x = left + (i + HALF_SHARE) * (right - left) / OVERLAP_GRID
+            val y = top + (j + HALF_SHARE) * (bottom - top) / OVERLAP_GRID
+            if (!insideQuad(p, x, y)) continue
+            inP++
+            if (insideQuad(q, x, y)) inBoth++
+        }
+    }
+    return if (inP == 0) 0f else inBoth.toFloat() / inP
+}
+
+private fun overlap(a: List<Spot>, b: List<Spot>): Float = maxOf(coverage(a, b), coverage(b, a))
 
 /** Seedhe page ki chaudai aur oonchai: aamne-saamne ki kinaariyon me lambi wali. */
 internal fun paperSize(corners: FloatArray): IntArray {
@@ -146,7 +226,14 @@ private class PaperLine(
     val support: FloatArray,
 )
 
-private class Shape(val score: Float, val four: List<PaperLine>, val corners: List<Spot>)
+/** Ek sambhavit kaagaz: chaar lakeerein, kone, kitna achha, kitna bada, ghere ka kitna hissa asli kinaari. */
+private class Shape(
+    val score: Float,
+    val four: List<PaperLine>,
+    val corners: List<Spot>,
+    val area: Float,
+    val realShare: Float,
+)
 
 /** Do dishaon ke beech chhota kon, degree me. */
 private fun turn(a: Float, b: Float): Float {
@@ -397,7 +484,8 @@ private class CropPhoto(argb: IntArray, val width: Int, val height: Int) {
     }
 
     /** Har chaar lakeerein jo gol ghoom kar dabba banayein; sabse zyada asli ghere wala dabba jeetta hai. */
-    fun bestSheet(lines: List<PaperLine>): List<PaperLine>? {
+    /** Har chaar lakeerein jo gol ghoom kar kaagaz jaisa dabba banayein, sabse achha pehle. */
+    fun sheetShapes(lines: List<PaperLine>): List<Shape> {
         val sorted = lines.sortedBy { it.angle }
         val n = sorted.size
         val shapes = ArrayList<Shape>()
@@ -413,8 +501,70 @@ private class CropPhoto(argb: IntArray, val width: Int, val height: Int) {
             }
         }
         shapes.sortByDescending { it.score }
-        val checkInk = ink.size / 2 >= MIN_INK_POINTS
-        return shapes.take(MAX_TRIES).firstOrNull { !checkInk || inkInside(it.corners) >= MIN_INK_INSIDE }?.four
+        return shapes.take(MAX_TRIES)
+    }
+
+    /**
+     * Ek kaagaz, ya kai jab photo me alag kaagaz hon. Ek kaagaz: sabse achha dabba jisme zyaadatar syahi ho. Kai
+     * tab jeette hain jab milkar zyaadatar syahi rakhein aur us ek kaagaz ke aadhe na hon (khuli kitaab): beech me
+     * farsh dikhe, jaise do bill ke beech.
+     */
+    fun chooseSheets(shapes: List<Shape>): List<Shape> {
+        // Lagbhag bina likhawat wali photo document nahi: kuch nahi kaatte.
+        if (ink.size / 2 < MIN_INK_POINTS) return emptyList()
+        val photo = (width * height).toFloat()
+        val single = shapes.firstOrNull {
+            it.area >= photo * MIN_PAPER_SHARE && inkInside(it.corners) >= MIN_INK_INSIDE
+        }
+        val several = ArrayList<Shape>()
+        for (shape in shapes) {
+            if (several.size >= MAX_SHEETS) break
+            val clear = shape.realShare >= EXTRA_REAL && shape.area >= photo * MIN_SHEET_SHARE
+            // Ek-kaagaz wala jawab, aur usse bade dabbe, woh hain jinse kai kaagaz muqabla karte hain.
+            val likeSingle = single != null && coverage(single.corners, shape.corners) > CONTAINER_SHARE
+            if (!clear || likeSingle || inkInside(shape.corners) < MIN_SHEET_INK) continue
+            if (several.any { overlap(shape.corners, it.corners) > MAX_OVERLAP }) continue
+            several += shape
+        }
+        val together = inkInsideAny(several.map { it.corners })
+        val area = several.sumOf { it.area.toDouble() }.toFloat()
+        val container = single != null && (area < single.area * CONTAINER_SHARE || floorBetween(single, several))
+        val separate = several.size >= 2 && together >= MIN_INK_INSIDE && (single == null || container)
+        return when {
+            separate -> several
+            single != null -> listOf(single)
+            else -> emptyList()
+        }
+    }
+
+    /** Bade dabbe ka jo hissa kaagazon ne nahi dhaka, woh unse saaf gehra ho: bill ke beech ka farsh, kitaab nahi. */
+    private fun floorBetween(big: Shape, sheets: List<Shape>): Boolean {
+        val left = big.corners.minOf { it.x }
+        val right = big.corners.maxOf { it.x }
+        val top = big.corners.minOf { it.y }
+        val bottom = big.corners.maxOf { it.y }
+        val covered = ArrayList<Float>()
+        val open = ArrayList<Float>()
+        val steps = OVERLAP_GRID * 2
+        for (i in 0 until steps) {
+            for (j in 0 until steps) {
+                val x = left + (i + HALF_SHARE) * (right - left) / steps
+                val y = top + (j + HALF_SHARE) * (bottom - top) / steps
+                if (!insideQuad(big.corners, x, y)) continue
+                val value = grayAt(x, y) ?: continue
+                if (sheets.any { insideQuad(it.corners, x, y) }) covered += value else open += value
+            }
+        }
+        if (covered.isEmpty() || open.size < covered.size * FLOOR_MIN) return false
+        return open.sorted()[open.size / 2] < covered.sorted()[covered.size / 2] * FLOOR_SHARE
+    }
+
+    private fun inkInsideAny(shapes: List<List<Spot>>): Float {
+        var inside = 0
+        for (k in ink.indices step 2) {
+            if (shapes.any { insideQuad(it, ink[k].toFloat(), ink[k + 1].toFloat()) }) inside++
+        }
+        return inside.toFloat() / (ink.size / 2).coerceAtLeast(1)
     }
 
     /** Chaar lakeeron ke kone, agar woh kaagaz jaisa dabba banati hain. */
@@ -453,30 +603,13 @@ private class CropPhoto(argb: IntArray, val width: Int, val height: Int) {
             }
         }
         area = abs(area) / 2
-        val sheet = area >= width * height * MIN_PAPER_SHARE && real >= outline * MIN_REAL
-        return if (sheet) Shape(score + AREA_BONUS * sqrt(area), four, points) else null
+        val sheet = area >= width * height * MIN_SHEET_SHARE && real >= outline * MIN_REAL
+        val realShare = real / outline.coerceAtLeast(1f)
+        return if (sheet) Shape(score + AREA_BONUS * sqrt(area), four, points, area, realShare) else null
     }
 
     /** Dabbe ke andar syahi ka hissa. */
-    private fun inkInside(corners: List<Spot>): Float {
-        var inside = 0
-        for (k in ink.indices step 2) {
-            var positive = 0
-            var negative = 0
-            for (at in 0 until CORNERS) {
-                val p = corners[at]
-                val q = corners[(at + 1) % CORNERS]
-                val cross = (q.x - p.x) * (ink[k + 1] - p.y) - (q.y - p.y) * (ink[k] - p.x)
-                if (cross > 0) {
-                    positive++
-                } else if (cross < 0) {
-                    negative++
-                }
-            }
-            if (positive == 0 || negative == 0) inside++
-        }
-        return inside.toFloat() / (ink.size / 2).coerceAtLeast(1)
-    }
+    private fun inkInside(corners: List<Spot>): Float = inkInsideAny(listOf(corners))
 
     /** Lakeer ko uske kinaari ke pixel par theek baithata hai, door wale (ungli, mudi kinaari) chhod kar. */
     fun refit(line: PaperLine): PaperLine? {
@@ -550,7 +683,7 @@ private fun cornersOf(four: List<PaperLine>, width: Int, height: Int): FloatArra
     return corners
 }
 
-private fun looksLikeSheet(c: FloatArray, width: Int, height: Int): Boolean {
+private fun looksLikeSheet(c: FloatArray, width: Int, height: Int, minShare: Float): Boolean {
     val near = minOf(width, height) * WHOLE_PHOTO
     val photo = floatArrayOf(0f, 0f, width.toFloat(), 0f, width.toFloat(), height.toFloat(), 0f, height.toFloat())
     if (photo.indices.all { abs(photo[it] - c[it]) <= near }) return false
@@ -559,7 +692,7 @@ private fun looksLikeSheet(c: FloatArray, width: Int, height: Int): Boolean {
         val next = (k + 1) % CORNERS
         area += c[k * 2] * c[next * 2 + 1] - c[next * 2] * c[k * 2 + 1]
     }
-    return area / 2 >= width * height * MIN_PAPER_SHARE
+    return area / 2 >= width * height * minShare
 }
 
 /** Har kone ko beech ki taraf [by] pixel. */

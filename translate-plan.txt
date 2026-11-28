@@ -1,7 +1,7 @@
 # Translate tool: English ↔ Hindi (PDF, Word, Excel)
 
 ## Context
-User chahte hain ki Docsy English PDF, Word aur Excel ko Hindi me badal de (aur Hindi ko English me). User ke faisle (2026-11-08):
+User chahte hain ki Docvue English PDF, Word aur Excel ko Hindi me badal de (aur Hindi ko English me). User ke faisle (2026-11-08):
 - **Google ML Kit on-device translation.** Model (~30 MB) ek baar download hoga, isliye `INTERNET` permission aayegi. Translation phone par hi hoga aur file kabhi bahar nahi jayegi.
 - **PDF ka result PDF me hi milega**, saaf naye layout me. Headings, bold aur photos rahenge, lekin columns, boxes aur original jagah nahi bachegi.
 - **Model app ke andar se download hoga:** Translate tool pehli baar kholne par ek button. User ko alag app ya setting nahi karni. Play Store install ke saath model nahi aata, taaki jo feature use nahi karte unka data aur jagah bache.
@@ -91,7 +91,7 @@ Machine translation hai, isliye legal ya bank kaagaz ke liye "check kar lein" wa
 3. **Phone par** (memory ke phone-test-flow se, Gradle chalane se pehle user se poochkar; phone par internet chahiye):
    - Model download karna.
    - `rich.docx`, `rich.xlsx` aur ek English PDF ko Hindi me translate karna, aur ek Hindi file ko English me.
-   - Result Docsy me aur WPS/Word me khol kar dekhna ki Hindi akshar sahi jude hain.
+   - Result Docvue me aur WPS/Word me khol kar dekhna ki Hindi akshar sahi jude hain.
    - Cancel beech me dabana.
    - Model download ke baad flight mode me bhi translation chalna chahiye.
 4. User khud phone par check karega, uske baad hi aage badhenge.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Docsy</string>
+    <string name="app_name" translatable="false">Docvue</string>
     <string name="action_open_file">Open file</string>
     <string name="action_open">Open</string>
     <string name="action_settings">Settings</string>
@@ -63,6 +63,24 @@
     <string name="report_slow">Slow</string>
     <string name="report_crash">App closed</string>
     <string name="report_other">Other</string>
+    <string name="feedback_title">Help us improve</string>
+    <string name="feedback_section">Help make Docvue better</string>
+    <string name="feedback_suggest">Suggest a new tool</string>
+    <string name="feedback_general">Share your opinion</string>
+    <string name="feedback_bug">Report a problem</string>
+    <string name="usage_share">Share anonymous usage count</string>
+    <string name="usage_share_detail">Once a day: app version, language and how many times each tool was used. No files, names or phone ID.</string>
+    <string name="feedback_kind_suggest">New tool idea</string>
+    <string name="feedback_kind_general">Your opinion</string>
+    <string name="feedback_kind_bug">Problem</string>
+    <string name="feedback_note_suggest">Which new tool or feature should Docvue have?</string>
+    <string name="feedback_note_general">What do you like, and what not?</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_hint_direct">Press Send and this goes straight to the Docvue team. Files and file names are never sent.</string>
+    <string name="report_sending">Sending…</string>
+    <string name="report_sent">Thanks! Your report reached the Docvue team.</string>
+    <string name="report_saved">Couldn\'t send right now. The report is saved and will go by itself later.</string>
+    <string name="report_failed">Couldn\'t send the report. Please try again in a little while.</string>
     <string name="crash_title">The app closed last time</string>
     <string name="crash_body">Send a report? It has no file names or file content.</string>
     <string name="error_needs_access">Access needed again. Choose this file once more.</string>
@@ -204,6 +222,21 @@
     <string name="clean_black_white_note">Looks like a photocopy and makes the file much smaller. Best for forms and WhatsApp.</string>
     <string name="clean_found">Fingers or edges were removed. Check pages where a finger covered text: hidden text can\'t come back.</string>
     <string name="clean_nothing">Nothing needed cleaning, so the pages are unchanged.</string>
+    <string name="clean_review_title">Check the pages</string>
+    <string name="clean_review_hint">Tap a page to fix its edges, turn it or keep it as it was.</string>
+    <string name="clean_reader_not_ready">Page reader is not ready yet. It downloads once when the phone is online. Pages were turned by a guess, so check them once.</string>
+    <string name="clean_page">Page %1$d</string>
+    <string name="clean_after">Cleaned</string>
+    <string name="clean_before">Original</string>
+    <string name="clean_edges_mode">Edges</string>
+    <string name="clean_edges_help">Drag the dots onto the paper\'s corners.</string>
+    <string name="clean_apply">Apply</string>
+    <string name="clean_turn">Turn</string>
+    <string name="clean_keep_original">Keep as it was</string>
+    <string name="clean_use_cleaned">Use cleaned</string>
+    <string name="clean_kept">As it was</string>
+    <string name="clean_edit_pages">Change pages</string>
+    <string name="clean_whole_page">Whole page</string>
     <string name="tool_id_card">ID card copy</string>
     <string name="tool_id_card_hint">Aadhaar or PAN front and back on one page</string>
     <string name="id_card_scan">Scan the card</string>

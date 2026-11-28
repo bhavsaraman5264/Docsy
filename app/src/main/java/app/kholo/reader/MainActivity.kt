@@ -94,9 +94,16 @@ class MainActivity : ComponentActivity() {
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                     uri?.let(::openPicked)
                 }
-                BackHandler(enabled = route != ROUTE_HOME) {
-                    if (startCategory != null) finish() else route = ROUTE_HOME
+                // Feedback Settings se khule to wapas Settings par, Home se khule to Home par.
+                var reportBack by rememberSaveable { mutableStateOf(ROUTE_HOME) }
+                val back: () -> Unit = {
+                    when {
+                        startCategory != null -> finish()
+                        route == ROUTE_REPORT -> route = reportBack
+                        else -> route = ROUTE_HOME
+                    }
                 }
+                BackHandler(enabled = route != ROUTE_HOME, onBack = back)
                 // Sirf app khulne par. Rotate ya Settings se lautne par dobara nahi.
                 var intro by rememberSaveable { mutableStateOf(startCategory == null) }
                 LaunchedEffect(Unit) {
@@ -113,15 +120,20 @@ class MainActivity : ComponentActivity() {
                             ROUTE_SETTINGS -> SwipeBack(onBack = { route = ROUTE_HOME }) {
                                 SettingsScreen(
                                     settings = container.settings,
+                                    usage = container.usage,
                                     onBack = { route = ROUTE_HOME },
+                                    onFeedback = {
+                                        category = it
+                                        reportBack = ROUTE_SETTINGS
+                                        route = ROUTE_REPORT
+                                    },
                                 )
                             }
 
                             ROUTE_REPORT -> ReportScreen(
                                 container = container,
                                 category = category,
-                                onBack = { if (startCategory != null) finish() else route = ROUTE_HOME },
-                                onSend = ::sendReport,
+                                onBack = back,
                             )
 
                             else -> {
@@ -135,12 +147,14 @@ class MainActivity : ComponentActivity() {
                                     onShare = { share(Uri.parse(it.uri)) },
                                     onSettings = { route = ROUTE_SETTINGS },
                                     onReport = {
-                                        category = "other"
+                                        category = "feedback"
+                                        reportBack = ROUTE_HOME
                                         route = ROUTE_REPORT
                                     },
                                     onTool = { startActivity(ToolsActivity.intent(this@MainActivity, it)) },
                                     onCrashReport = {
                                         category = "crash"
+                                        reportBack = ROUTE_HOME
                                         route = ROUTE_REPORT
                                     },
                                 )
@@ -194,14 +208,6 @@ class MainActivity : ComponentActivity() {
             .setType(contentResolver.getType(uri) ?: "*/*")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        launch(Intent.createChooser(send, null))
-    }
-
-    private fun sendReport(report: String) {
-        val send = Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Kholo report")
-            .putExtra(Intent.EXTRA_TEXT, report)
         launch(Intent.createChooser(send, null))
     }
 

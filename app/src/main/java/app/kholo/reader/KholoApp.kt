@@ -1,6 +1,8 @@
 package app.kholo.reader
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import app.kholo.reader.core.AppContainer
 import app.kholo.reader.core.log.AppLog
 import app.kholo.reader.core.log.LogLevel
@@ -27,5 +29,30 @@ class KholoApp : Application() {
         container = AppContainer(this, reportBuffer, crashRecorder)
         // Pichhli baar band ho gaye viewer ki temp files na bachen.
         container.tempFiles.let { temp -> Thread { temp.clearAll() }.start() }
+        // Koi bhi screen khule, Home ho ya WhatsApp se seedha PDF: din ki report ka mauka, aur pichhli baar
+        // na ja payi bug report bhi ab chali jaye.
+        registerActivityLifecycleCallbacks(
+            ScreenShown {
+                container.usagePing.onAppShown()
+                container.reportSender.sendPending()
+            },
+        )
     }
+}
+
+/** Sirf "screen dikhi" chahiye, baaki lifecycle se kaam nahi. */
+private class ScreenShown(private val onShown: () -> Unit) : Application.ActivityLifecycleCallbacks {
+    override fun onActivityStarted(activity: Activity) = onShown()
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+    override fun onActivityResumed(activity: Activity) = Unit
+
+    override fun onActivityPaused(activity: Activity) = Unit
+
+    override fun onActivityStopped(activity: Activity) = Unit
+
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+    override fun onActivityDestroyed(activity: Activity) = Unit
 }

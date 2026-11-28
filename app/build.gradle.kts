@@ -11,12 +11,15 @@ android {
 
     defaultConfig {
         // Play par pehle upload ke baad yeh kabhi nahi badal sakta. Code ka namespace alag hai aur purana hi rahega.
-        applicationId = "app.docsy.reader"
+        applicationId = "app.docvue.reader"
         minSdk = 28
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Docvue server (D:\PDF-opener-usage-worker), aakhir me / nahi. Bug report "/report" par, debug aur release dono se.
+        // Usage ginti sirf release se jati hai (AppContainer), taaki testing ginti me na jude.
+        buildConfigField("String", "SERVER_URL", "\"https://docvue-usage.docvue.workers.dev\"")
     }
 
     androidResources {
@@ -101,6 +104,7 @@ dependencies {
     implementation(libs.pdfbox.android)
     // Scanner Google Play Services me chalta hai. App me sirf ~300 KB ka client judta hai.
     implementation(libs.mlkit.document.scanner)
+    implementation(libs.mlkit.text.devanagari)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

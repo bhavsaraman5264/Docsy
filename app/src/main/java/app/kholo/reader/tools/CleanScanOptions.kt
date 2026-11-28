@@ -24,7 +24,7 @@ internal fun CleanScanOptions(viewModel: ToolsViewModel) {
     var blackWhite by rememberSaveable { mutableStateOf(false) }
     ToolPanel(
         label = R.string.tool_clean_scan,
-        onRun = { viewModel.run(CleanScanRunner(CleanChoice(fixes, blackWhite))) },
+        onRun = { viewModel.startClean(CleanChoice(fixes, blackWhite)) },
         enabled = fixes != 0 || blackWhite,
     ) {
         Text(stringResource(R.string.clean_what), style = MaterialTheme.typography.titleSmall)

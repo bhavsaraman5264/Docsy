@@ -14,7 +14,7 @@ import java.io.InputStream
 private const val MAX_PHOTO_SIDE = 2200
 internal const val FULL_TURN = 360
 internal const val QUARTER_TURN = 90
-private const val HALF_TURN = 180
+internal const val HALF_TURN = 180
 
 /** Photo ko sahi disha me, [maxSide] tak chhoti karke padhta hai. */
 internal fun loadPhoto(source: () -> InputStream?, maxSide: Int = MAX_PHOTO_SIDE): Bitmap? {

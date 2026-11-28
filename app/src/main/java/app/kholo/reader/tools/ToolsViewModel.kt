@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kholo.reader.R
 import app.kholo.reader.convert.WordLocked
 import app.kholo.reader.core.AppContainer
 import app.kholo.reader.core.AppError
@@ -39,6 +40,9 @@ private const val THUMB_CACHE_BYTES = 16 * 1024 * 1024
 private const val POINTS_PER_INCH = 72
 private const val PERCENT = 100
 private const val MAX_BITMAP_SIDE = 4096
+
+/** Review me kone kheenchne ke liye page itna saaf kaafi hai. */
+private const val EDIT_DPI = 110
 
 data class ToolInput(val uri: Uri, val name: String, val size: Long)
 
@@ -86,6 +90,10 @@ internal fun safeFileBase(name: String?): String =
 class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : ViewModel() {
     private val _state = MutableStateFlow(ToolUiState())
     val state: StateFlow<ToolUiState> = _state.asStateFlow()
+
+    /** Scan saaf karne ke baad review ke page; PDF tab banti hai jab user haan kahe. */
+    private val _draft = MutableStateFlow<CleanDraft?>(null)
+    internal val draft: StateFlow<CleanDraft?> = _draft.asStateFlow()
     private val tools = container.pdfTools
     private val temp = container.tempFiles
 
@@ -221,11 +229,108 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
             ToolResult(first, output.name ?: first.name, runner.mime, output.note, files = output.files)
         }
         AppLog.i(LogTag.OPEN) { "tool=$kind done size=${result.totalSize}" }
+        container.usage.count(kind)
         _state.update { it.copy(result = result) }
     }
 
     private fun keep(file: File) {
         temps += file
+    }
+
+    /**
+     * Smart Page: har page me kaagaz dhoondh, kaat, seedha ghuma aur saaf karke review ke liye draft. Ek photo me kai
+     * kaagaz hon to woh usi jagah lagatar aate hain. PDF [saveDraft] par banti hai.
+     */
+    internal fun startClean(choice: CleanChoice) = launchWork {
+        val pages = _state.value.pageCount
+        dropDraft()
+        val made = ArrayList<DraftPage>()
+        var readerNotReady = false
+        TextTurn(container.appContext).use { reader ->
+            val engine = CleanPages(choice, ::draftFile, reader)
+            step(0, pages)
+            val work = { index: Int ->
+                withPage(index) { page -> engine.cuts(page).map { engine.page(page, index, it) } }
+            }
+            pipeline((0 until pages).toList(), CLEAN_WORKERS, work) { done, drafts ->
+                made += drafts
+                step(done + 1, pages)
+            }
+            readerNotReady = reader.notReady
+        }
+        _draft.value = CleanDraft(choice, made, readerNotReady)
+    }
+
+    /** Review me ek page dobara: user ke kheenche kone ya naye rukh se. */
+    internal fun recut(position: Int, cut: SheetCut) = launchWork {
+        val draft = _draft.value ?: return@launchWork
+        val old = draft.pages.getOrNull(position) ?: return@launchWork
+        val engine = CleanPages(draft.choice, ::draftFile, null)
+        val page = withPage(old.source) { engine.page(it, old.source, cut) }
+        forget(old)
+        replacePage(position) { page }
+    }
+
+    /** Page ko chauthai ghadi ki disha me aur ghumao. */
+    internal fun turnPage(position: Int) {
+        val old = _draft.value?.pages?.getOrNull(position) ?: return
+        recut(position, SheetCut(old.cut.corners, (old.cut.turn + QUARTER) % FULL_TURN))
+    }
+
+    /** "Pehle jaisa rakho": PDF me asli page jata hai. */
+    internal fun keepOriginal(position: Int, keep: Boolean) = replacePage(position) { it.kept(keep) }
+
+    internal fun saveDraft() = launchWork {
+        val draft = _draft.value ?: return@launchWork
+        val source = sourceFile ?: throw IOException("no input")
+        val out = temp.newFile(".pdf").also(::keep)
+        tools.saveDraft(source, draft, out, ::step)
+        val name = "${safeFileBase(_state.value.inputs.firstOrNull()?.name)}-clean.pdf"
+        val named = File(out.parentFile, name).takeIf { out.renameTo(it) }?.also(::keep) ?: out
+        val note = when {
+            draft.pages.any { it.facts.found && !it.keepOriginal } -> R.string.clean_found
+            draft.pages.all { it.output == null || it.keepOriginal } -> R.string.clean_nothing
+            else -> null
+        }
+        container.usage.count(kind)
+        _state.update { it.copy(result = ToolResult(named, named.name, PDF_MIME, note)) }
+    }
+
+    /** PDF dekhne ke baad wapas review par, pages badalne ke liye. */
+    internal fun backToReview() = _state.update { it.copy(result = null) }
+
+    internal fun discardDraft() = dropDraft()
+
+    /** Review ke editor ke liye asli page, kone kheenchne laayak saaf. */
+    suspend fun sourcePage(index: Int): Bitmap? = render { pdf ->
+        pdf.openPage(index).use { page -> drawPage(page, page.width * EDIT_DPI / POINTS_PER_INCH) }
+    }
+
+    private fun replacePage(position: Int, change: (DraftPage) -> DraftPage) = _draft.update { draft ->
+        if (draft == null || position !in draft.pages.indices) return@update draft
+        val pages = draft.pages.toMutableList().also { it[position] = change(it[position]) }
+        CleanDraft(draft.choice, pages, draft.readerNotReady)
+    }
+
+    private fun <T> withPage(index: Int, work: (Bitmap) -> T): T {
+        val bitmap = pageImage(index, CLEAN_DPI) ?: throw IOException("unreadable page")
+        try {
+            return work(bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun draftFile(extension: String): File = temp.newFile(extension).also(::keep)
+
+    private fun forget(page: DraftPage) {
+        page.output?.file?.delete()
+        page.preview.delete()
+    }
+
+    private fun dropDraft() {
+        _draft.value?.pages?.forEach(::forget)
+        _draft.value = null
     }
 
     /** Cancel dabane par agle page se pehle hi kaam rukta hai. */

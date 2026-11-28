@@ -18,7 +18,10 @@ class ScanCleanTest {
     private val paper = rgb(236, 228, 205)
     private val ink = rgb(30, 30, 40)
     private val skin = rgb(196, 140, 110)
-    private val everything = CleanChoice(CleanFix.defaults, blackWhite = false)
+
+    /** Default ke saath safed kaagaz bhi: sabse tez safai. */
+    private val everything = CleanChoice(CleanFix.defaults or CleanFix.Light.bit, blackWhite = false)
+    private val defaults = CleanChoice(CleanFix.defaults, blackWhite = false)
 
     private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
@@ -203,7 +206,7 @@ class ScanCleanTest {
             for (x in 0 until 145) {
                 if (x > 120 && hypot((x - 120).toDouble(), (y - 315).toDouble()) > 25) continue
                 val edge = minOf(y - 290, 339 - y, 145 - x)
-                pixels[y * width + x] = if (edge < 10) rgb(168, 112, 90) else rgb(217, 170, 145)
+                pixels[y * width + x] = if (edge < 16) rgb(168, 112, 90) else rgb(217, 170, 145)
             }
         }
         val out = cleaned(pixels, planPage(pixels, width, height, everything))
@@ -246,6 +249,56 @@ class ScanCleanTest {
         // Photo se kabhi halka nahi; thoda gehra hi chahiye.
         assertTrue(gray(out[60 * width + 61]) <= 50)
         assertTrue(gray(out[220 * width + 200]) <= 50)
+    }
+
+    @Test
+    fun `colour stays - a yellow bill stays yellow and a blue band stays blue`() {
+        val pixels = IntArray(width * height) { rgb(235, 215, 120) }
+        for (y in 200 until 260) {
+            for (x in 40 until 410) pixels[y * width + x] = rgb(70, 110, 200)
+        }
+        val out = cleaned(pixels, planPage(pixels, width, height, everything))
+        val paper = out[20 * width + 20]
+        assertTrue(((paper shr 16) and 0xFF) - (paper and 0xFF) > 80)
+        val band = out[230 * width + 220]
+        assertTrue((band and 0xFF) - ((band shr 16) and 0xFF) > 80)
+        val blackWhite = CleanChoice(CleanFix.defaults, blackWhite = true)
+        assertTrue(gray(cleaned(pixels, planPage(pixels, width, height, blackWhite))[20 * width + 20]) > 245)
+    }
+
+    @Test
+    fun `by default only the shadow lifts to the paper colour and the rest keeps its colour`() {
+        val pixels = page()
+        for (y in 250 until 450) {
+            for (x in 100 until 350) {
+                val p = pixels[y * width + x]
+                pixels[y * width + x] =
+                    rgb(((p shr 16) and 0xFF) * 6 / 10, ((p shr 8) and 0xFF) * 6 / 10, (p and 0xFF) * 6 / 10)
+            }
+        }
+        val out = cleaned(pixels, planPage(pixels, width, height, defaults))
+        fun close(pixel: Int, within: Int) = listOf(16, 8, 0).all { shift ->
+            abs(((pixel shr shift) and 0xFF) - ((paper shr shift) and 0xFF)) < within
+        }
+        assertTrue(close(out[30 * width + 30], 8))
+        assertTrue(close(out[300 * width + 150], 14))
+        assertTrue(abs(gray(out[60 * width + 61]) - gray(pixels[60 * width + 61])) < 10)
+        assertTrue(gray(out[307 * width + 200]) <= gray(pixels[307 * width + 200]) + 4)
+    }
+
+    @Test
+    fun `a drawing or stamp stays exactly as it was even with white paper`() {
+        val pixels = page()
+        val stamp = rgb(60, 70, 170)
+        for (y in 380 until 460) {
+            for (x in 250 until 330) {
+                val r = hypot((x - 290).toDouble(), (y - 420).toDouble())
+                if (r > 30 && r < 36) pixels[y * width + x] = stamp
+            }
+        }
+        val out = cleaned(pixels, planPage(pixels, width, height, everything))
+        for ((x, y) in listOf(290 to 386, 256 to 420, 324 to 420)) assertEquals(stamp, out[y * width + x])
+        assertTrue(gray(out[30 * width + 30]) > 245)
     }
 
     @Test

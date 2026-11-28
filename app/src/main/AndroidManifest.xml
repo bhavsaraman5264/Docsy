@@ -3,10 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        Docsy pura offline hai. Google scanner ki library apni usage report bhejne ke liye internet maangti hai;
-        scanner khud Play Services me chalta hai, isliye bina internet ke bhi poora kaam karta hai.
+        Files ka saara kaam offline hai. Internet sirf din ki ek bina-pehchaan report ke liye (core/usage/UsagePing),
+        jo Settings me band ho sakti hai. Network ki haalat jaanne ki zaroorat nahi: report fail ho to agli baar jati hai.
     -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
@@ -80,10 +80,23 @@
             android:name=".tools.ToolsActivity"
             android:exported="false" />
 
+        <!-- Page padhne ka model (Hindi + English) Play Store install ke saath hi aa jaye, jab phone online hota hai.
+             App ko internet nahi chahiye: model Play Services laati hai. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr_devanagari" />
+
         <!-- ML Kit app khulte hi init hota tha. Ab sirf scanner kholne par: dekho SmartScanner. -->
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
+
+        <!-- Google scanner ki library internet milte hi apni usage report bhejti. Yeh service hatne par library
+             report bina bheje mita deti hai, crash nahi hota (datatransport Uploader: "Unknown backend").
+             Is app se bahar sirf hamari apni report jati hai. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />
 
         <provider

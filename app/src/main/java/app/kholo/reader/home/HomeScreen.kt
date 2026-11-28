@@ -361,7 +361,7 @@ private fun HomeDrawer(onSettings: () -> Unit, onReport: () -> Unit, close: () -
             }
         }
         item(R.drawable.ic_settings, R.string.action_settings, onSettings)
-        item(R.drawable.ic_feedback, R.string.action_report, onReport)
+        item(R.drawable.ic_feedback, R.string.feedback_title, onReport)
     }
 }
 

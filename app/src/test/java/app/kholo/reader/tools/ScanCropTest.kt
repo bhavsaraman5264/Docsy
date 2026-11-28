@@ -3,6 +3,7 @@ package app.kholo.reader.tools
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -98,6 +99,74 @@ class ScanCropTest {
     @Test
     fun `a photo that is already just the page is left alone`() {
         assertNull(findPaper(IntArray(width * height) { rgb(240, 240, 240) }, width, height))
+    }
+
+    @Test
+    fun `two separate bills become two pages, the top one first`() {
+        val top = floatArrayOf(120f, 40f, 360f, 40f, 360f, 290f, 120f, 290f)
+        val bottom = floatArrayOf(110f, 350f, 370f, 345f, 375f, 610f, 115f, 615f)
+        val first = photo(bottom, granite)
+        val second = photo(top) { _, _ -> 0 }
+        val both = IntArray(first.size) { if (second[it] != 0) second[it] else first[it] }
+        val found = findPapers(both, width, height)
+        assertEquals(2, found.size)
+        assertTrue(found[0][1] < found[1][1])
+    }
+
+    @Test
+    fun `one sheet stays one page`() {
+        val sheet = floatArrayOf(70f, 90f, 400f, 70f, 420f, 560f, 60f, 590f)
+        assertEquals(1, findPapers(photo(sheet, granite), width, height).size)
+    }
+
+    @Test
+    fun `a photo without writing is not cut`() {
+        val plain = IntArray(width * height) { at ->
+            val x = at % width
+            val y = at / width
+            if (x in 101..379 && y in 101..539) rgb(235, 235, 240) else granite(x, y)
+        }
+        assertTrue(findPapers(plain, width, height).isEmpty())
+    }
+
+    /** Baayen se shuru hoti text lines ka page, [turn] degree ghadi ki disha me ghuma hua. */
+    private fun textPage(turn: Int): Triple<IntArray, Int, Int> {
+        val w = 300
+        val h = 420
+        val upright = IntArray(w * h) { rgb(240, 240, 240) }
+        for (line in 0 until 22) {
+            val length = 120 + (line * 53) % 140
+            for (x in 30 until 30 + length) {
+                if ((x / 5) % 4 == 3) continue
+                for (k in 0 until 4) upright[(30 + line * 17 + k) * w + x] = rgb(30, 30, 30)
+            }
+        }
+        if (turn == 0) return Triple(upright, w, h)
+        val out = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val nx = if (turn == 90) h - 1 - y else y
+                val ny = if (turn == 90) x else w - 1 - x
+                out[ny * h + nx] = upright[y * w + x]
+            }
+        }
+        return Triple(out, h, w)
+    }
+
+    @Test
+    fun `a sideways page is turned upright and an upright one is left`() {
+        val (upright, uw, uh) = textPage(0)
+        val straight = pageTurn(upright, uw, uh)
+        assertEquals(false, straight.sideways)
+        assertEquals(0, straight.turn)
+        val (right, rw, rh) = textPage(90)
+        val turnedRight = pageTurn(right, rw, rh)
+        assertEquals(true, turnedRight.sideways)
+        assertEquals(270, turnedRight.turn)
+        val (left, lw, lh) = textPage(270)
+        val turnedLeft = pageTurn(left, lw, lh)
+        assertEquals(true, turnedLeft.sideways)
+        assertEquals(90, turnedLeft.turn)
     }
 
     @Test

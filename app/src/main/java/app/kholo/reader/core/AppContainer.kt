@@ -7,17 +7,23 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.pdf.PdfSandboxHandle
 import androidx.pdf.SandboxedPdfLoader
+import app.kholo.reader.BuildConfig
 import app.kholo.reader.core.file.TempFiles
 import app.kholo.reader.core.file.UriReader
 import app.kholo.reader.core.log.RingBufferTree
+import app.kholo.reader.core.usage.UsageCounter
+import app.kholo.reader.core.usage.UsagePing
 import app.kholo.reader.pdf.PdfOpener
 import app.kholo.reader.pdf.ReadingStateStore
 import app.kholo.reader.recents.RecentsRepository
 import app.kholo.reader.report.BugReportBuilder
 import app.kholo.reader.report.CrashRecorder
+import app.kholo.reader.report.ReportSender
 import app.kholo.reader.settings.SettingsRepository
 import app.kholo.reader.tools.PdfTools
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 private val Context.appStore: DataStore<Preferences> by preferencesDataStore(name = "kholo")
 
@@ -28,7 +34,7 @@ class AppContainer(
     val crashRecorder: CrashRecorder,
     val dispatchers: AppDispatchers = AppDispatchers(),
 ) {
-    private val appContext = context.applicationContext
+    internal val appContext: Context = context.applicationContext
     private val store = appContext.appStore
     private var pdfEngine: PdfSandboxHandle? = null
     val uriReader = UriReader(context)
@@ -40,6 +46,23 @@ class AppContainer(
     val readingState = ReadingStateStore(store)
     val pdfOpener = PdfOpener(context)
     val bugReports = BugReportBuilder(context, logBuffer)
+
+    /** Screen band hone ke baad bhi chhota background kaam poora ho, jaise tool ki ginti likhna. */
+    private val appScope = CoroutineScope(SupervisorJob() + dispatchers.io)
+
+    /** Docvue server ka pata. Khali ho to kuch nahi jata. */
+    private val server = BuildConfig.SERVER_URL.trimEnd('/')
+    val usage = UsageCounter(store, appScope)
+
+    /** Debug build ginti nahi bhejta, taaki testing asli users me na jude. */
+    val usagePing = UsagePing(appContext, usage, if (BuildConfig.DEBUG) "" else server, appScope)
+
+    /** Bug report seedha server ko. Na jaye to `files/outbox` me rukti hai aur agli baar jati hai. */
+    val reportSender = ReportSender(
+        File(appContext.filesDir, "outbox"),
+        if (server.isEmpty()) "" else "$server/report",
+        appScope,
+    )
 
     /**
      * Engine poore app ke liye ek baar chalu hota hai. Har screen ke band hone par connection band karne se

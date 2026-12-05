@@ -113,7 +113,7 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.json:json:20260814")
     testImplementation(libs.coroutines.test)
 
     androidTestImplementation(platform(libs.compose.bom))

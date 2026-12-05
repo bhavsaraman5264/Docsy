@@ -54,7 +54,6 @@
     <string name="settings_language">भाषा</string>
     <string name="settings_version">वर्शन %1$s</string>
     <string name="report_note">क्या हुआ? (ज़रूरी नहीं)</string>
-    <string name="report_preview">बस यही भेजा जाएगा</string>
     <string name="report_zoom">ज़ूम</string>
     <string name="report_open">फ़ाइल नहीं खुली</string>
     <string name="report_slow">धीमा</string>
@@ -73,7 +72,8 @@
     <string name="feedback_note_suggest">Docvue में कौन सा नया टूल या फ़ीचर होना चाहिए?</string>
     <string name="feedback_note_general">क्या अच्छा लगा, और क्या नहीं?</string>
     <string name="feedback_send">भेजो</string>
-    <string name="feedback_hint_direct">भेजो दबाते ही यह सीधे Docvue टीम के पास जाएगा। फ़ाइल या फ़ाइल का नाम कभी नहीं जाता।</string>
+    <string name="feedback_hint_direct">बस भेजो दबाओ। जल्दी ठीक करने के लिए Docvue ऐप का वर्शन और फ़ोन का मॉडल अपने आप जोड़ देता है। आपकी फ़ाइल या फ़ाइल का नाम कभी नहीं जाता।</string>
+    <string name="report_crash_sorry">माफ़ करना, ऐप अचानक बंद हो गई थी। भेजो दबाओ, हम अगले अपडेट में ठीक कर देंगे।</string>
     <string name="report_sending">भेज रहे हैं…</string>
     <string name="report_sent">शुक्रिया! आपकी रिपोर्ट Docvue टीम तक पहुँच गई।</string>
     <string name="report_saved">अभी नहीं भेज पाए। रिपोर्ट सेव है, बाद में अपने आप चली जाएगी।</string>

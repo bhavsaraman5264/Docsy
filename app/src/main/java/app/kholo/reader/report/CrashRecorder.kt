@@ -18,7 +18,12 @@ class CrashRecorder(context: Context, private val recentEvents: () -> List<Strin
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
-                file.writeText(safeTrace(error) + "\nLast events:\n" + recentEvents().joinToString("\n"))
+                val events = recentEvents().takeLast(ReportFormat.MAX_EVENTS).ifEmpty { listOf("(nothing recorded)") }
+                file.writeText(
+                    "Crashed ${ReportFormat.time(System.currentTimeMillis())}\n" +
+                        safeTrace(error) +
+                        "\nLast steps before the crash:\n" + events.joinToString("\n"),
+                )
             } catch (_: IOException) {
                 // Crash ke beech report na likhi jaye to bhi crash ko aage jane do.
             }

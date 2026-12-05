@@ -1,4 +1,4 @@
-# Dependabot har somvar libraries ke naye version dekhta hai aur PR kholta hai.
+# Dependabot roz subah 9 baje (IST) libraries ke naye version dekhta hai aur PR kholta hai (user ne roz manga).
 # Chhote updates (minor + patch) ek hi PR me aate hain, bade (major) alag, taaki har ek ko phone par test kar sakein.
 # Security fix wale PR iske alawa turant aate hain (repo Settings → Dependabot security updates).
 version: 2
@@ -6,8 +6,7 @@ updates:
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "daily"
       time: "09:00"
       timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5

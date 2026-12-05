@@ -46,6 +46,7 @@ import app.kholo.reader.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 
 private const val PDF_WARMUP_DELAY_MS = 500L
+private const val UPDATE_CHECK_DELAY_MS = 2500L
 private const val ROUTE_FADE_MS = 180
 private const val INTRO_MS = 900L
 private const val INTRO_FADE_MS = 250
@@ -86,6 +87,10 @@ class MainActivity : ComponentActivity() {
         // PDF engine alag process me chalta hai. Screen dikhne ke baad warm karo, taaki app ka start dhima na ho.
         window.decorView.postDelayed(container::warmPdfEngine, PDF_WARMUP_DELAY_MS)
         val startCategory = intent.getStringExtra(EXTRA_REPORT_CATEGORY)
+        // Naya version Play par ho to poochna. Intro ke baad, aur sirf app khulne par, rotate par nahi.
+        if (savedInstanceState == null && startCategory == null) {
+            window.decorView.postDelayed({ container.appUpdater.check(this) }, UPDATE_CHECK_DELAY_MS)
+        }
         setContent {
             AppTheme(container.settings) {
                 val firstRoute = if (startCategory != null) ROUTE_REPORT else ROUTE_HOME

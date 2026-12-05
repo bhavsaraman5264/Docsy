@@ -57,7 +57,6 @@
     <string name="language_hindi" translatable="false">हिन्दी</string>
     <string name="settings_version">Version %1$s</string>
     <string name="report_note">What happened? (optional)</string>
-    <string name="report_preview">This is exactly what will be sent</string>
     <string name="report_zoom">Zoom</string>
     <string name="report_open">File won\'t open</string>
     <string name="report_slow">Slow</string>
@@ -76,7 +75,8 @@
     <string name="feedback_note_suggest">Which new tool or feature should Docvue have?</string>
     <string name="feedback_note_general">What do you like, and what not?</string>
     <string name="feedback_send">Send</string>
-    <string name="feedback_hint_direct">Press Send and this goes straight to the Docvue team. Files and file names are never sent.</string>
+    <string name="feedback_hint_direct">Just press Send. Docvue adds the app version and phone model by itself, so we can fix things faster. Your files and file names are never sent.</string>
+    <string name="report_crash_sorry">Sorry, Docvue closed suddenly. Press Send and we\'ll fix it in the next update.</string>
     <string name="report_sending">Sending…</string>
     <string name="report_sent">Thanks! Your report reached the Docvue team.</string>
     <string name="report_saved">Couldn\'t send right now. The report is saved and will go by itself later.</string>

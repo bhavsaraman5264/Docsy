@@ -1,7 +1,6 @@
 package app.kholo.reader.report
 
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.kholo.reader.R
 import app.kholo.reader.core.AppContainer
 import app.kholo.reader.ui.components.AppTopBar
@@ -41,8 +38,9 @@ private val AREAS = listOf("zoom", "open", "slow", "crash", "other")
 private const val NOTE_LINES = 3
 
 /**
- * One screen for ideas, feedback and bugs. The user sees every word, presses Send, and the report goes straight to
- * the Docvue server, which mails it to support. No email app opens and the user never types an email address.
+ * One screen for ideas, feedback and bugs. The user writes a line if they like and presses Send; the report goes
+ * straight to the Docvue server, which mails it to support. The technical part (version, phone, crash) is added
+ * quietly and not shown, because the user found it looked scary. No email app opens and no email is ever asked.
  */
 @Composable
 fun ReportScreen(container: AppContainer, category: String, onBack: () -> Unit) {
@@ -57,9 +55,6 @@ fun ReportScreen(container: AppContainer, category: String, onBack: () -> Unit) 
         value = withContext(container.dispatchers.io) { container.crashRecorder.pending() }
     }
     val bug = kind == FeedbackKind.Bug
-    val report = remember(kind, area, note, crash) {
-        container.bugReports.build(kind, area, note, crash.takeIf { bug })
-    }
     Scaffold(topBar = { AppTopBar(stringResource(R.string.feedback_title), onBack = onBack) }) { padding ->
         Column(
             Modifier
@@ -70,6 +65,10 @@ fun ReportScreen(container: AppContainer, category: String, onBack: () -> Unit) 
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
+            // Pichhli baar app band hui thi: technical baatein nahi, bas ek seedhi maafi.
+            if (bug && crash != null) {
+                Text(stringResource(R.string.report_crash_sorry), style = MaterialTheme.typography.bodyLarge)
+            }
             ChoiceChips(
                 options = FeedbackKind.entries,
                 selected = kind,
@@ -95,7 +94,10 @@ fun ReportScreen(container: AppContainer, category: String, onBack: () -> Unit) 
                 onClick = {
                     sending = true
                     scope.launch {
-                        val outcome = withContext(container.dispatchers.io) { sender.send(kind, report) }
+                        // Send dabane ke pal banti hai, taaki email me "Sent on" sahi ho.
+                        val outcome = withContext(container.dispatchers.io) {
+                            sender.send(kind, container.bugReports.build(kind, area, note, crash.takeIf { bug }))
+                        }
                         sending = false
                         Toast.makeText(context, doneMessage(outcome), Toast.LENGTH_LONG).show()
                         // Nahi gayi to screen khuli rahe aur crash bhi bacha rahe, taaki user thodi der baad phir bheje.
@@ -115,14 +117,6 @@ fun ReportScreen(container: AppContainer, category: String, onBack: () -> Unit) 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(stringResource(R.string.report_preview), style = MaterialTheme.typography.titleSmall)
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Text(report, modifier = Modifier.padding(Spacing.m), style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 }

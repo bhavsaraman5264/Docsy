@@ -14,8 +14,10 @@ android {
         applicationId = "app.docvue.reader"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Har nayi build jo phone ya tester tak jaye, isme +1. Report me yahi dikhta hai, isse pata chalta hai ki
+        // problem purane version ki hai ya naye ki.
+        versionCode = 3
+        versionName = "0.1.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Docvue server (D:\PDF-opener-usage-worker), aakhir me / nahi. Bug report "/report" par, debug aur release dono se.
         // Usage ginti sirf release se jati hai (AppContainer), taaki testing ginti me na jude.
@@ -105,6 +107,7 @@ dependencies {
     // Scanner Google Play Services me chalta hai. App me sirf ~300 KB ka client judta hai.
     implementation(libs.mlkit.document.scanner)
     implementation(libs.mlkit.text.devanagari)
+    implementation(libs.play.app.update)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

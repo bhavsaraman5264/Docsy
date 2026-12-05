@@ -11,6 +11,7 @@ import app.kholo.reader.BuildConfig
 import app.kholo.reader.core.file.TempFiles
 import app.kholo.reader.core.file.UriReader
 import app.kholo.reader.core.log.RingBufferTree
+import app.kholo.reader.core.update.AppUpdater
 import app.kholo.reader.core.usage.UsageCounter
 import app.kholo.reader.core.usage.UsagePing
 import app.kholo.reader.pdf.PdfOpener
@@ -63,6 +64,9 @@ class AppContainer(
         if (server.isEmpty()) "" else "$server/report",
         appScope,
     )
+
+    /** Play par naya version: user se poochna aur app band hone par install. Play tabhi chhua jata hai jab Home khule. */
+    val appUpdater = AppUpdater(appContext)
 
     /**
      * Engine poore app ke liye ek baar chalu hota hai. Har screen ke band hone par connection band karne se

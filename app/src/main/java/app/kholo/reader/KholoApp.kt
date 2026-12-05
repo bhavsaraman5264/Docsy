@@ -9,6 +9,7 @@ import app.kholo.reader.core.log.LogLevel
 import app.kholo.reader.core.log.RingBufferTree
 import app.kholo.reader.debug.DebugHooksImpl
 import app.kholo.reader.report.CrashRecorder
+import app.kholo.reader.report.ReportFormat
 
 private const val REPORT_EVENT_CAPACITY = 200
 
@@ -24,7 +25,7 @@ class KholoApp : Application() {
         AppLog.plant(reportBuffer, hooks.logTree)
         hooks.onAppCreate(this)
         val crashRecorder = CrashRecorder(this) {
-            reportBuffer.snapshot().map { "${it.timeMillis} ${it.level} ${it.tag} ${it.message}" }
+            reportBuffer.snapshot().map(ReportFormat::eventLine)
         }.also { it.install() }
         container = AppContainer(this, reportBuffer, crashRecorder)
         // Pichhli baar band ho gaye viewer ki temp files na bachen.
@@ -32,19 +33,35 @@ class KholoApp : Application() {
         // Koi bhi screen khule, Home ho ya WhatsApp se seedha PDF: din ki report ka mauka, aur pichhli baar
         // na ja payi bug report bhi ab chali jaye.
         registerActivityLifecycleCallbacks(
-            ScreenShown {
-                container.usagePing.onAppShown()
-                container.reportSender.sendPending()
-            },
+            AppScreens(
+                onShown = {
+                    container.usagePing.onAppShown()
+                    container.reportSender.sendPending()
+                },
+                // Saari screens band: koi tool ya PDF beech me nahi, to downloaded update ab chupchaap lag sakta hai.
+                onAllClosed = { container.appUpdater.onAllScreensClosed() },
+            ),
         )
     }
 }
 
-/** Sirf "screen dikhi" chahiye, baaki lifecycle se kaam nahi. */
-private class ScreenShown(private val onShown: () -> Unit) : Application.ActivityLifecycleCallbacks {
+/** "Koi screen dikhi" aur "app ki saari screens band ho gayin". Rotate hone par band hona nahi ginte. */
+private class AppScreens(
+    private val onShown: () -> Unit,
+    private val onAllClosed: () -> Unit,
+) : Application.ActivityLifecycleCallbacks {
+    private var open = 0
+
     override fun onActivityStarted(activity: Activity) = onShown()
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        open++
+    }
+
+    override fun onActivityDestroyed(activity: Activity) {
+        open--
+        if (open == 0 && !activity.isChangingConfigurations) onAllClosed()
+    }
 
     override fun onActivityResumed(activity: Activity) = Unit
 
@@ -53,6 +70,4 @@ private class ScreenShown(private val onShown: () -> Unit) : Application.Activit
     override fun onActivityStopped(activity: Activity) = Unit
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-
-    override fun onActivityDestroyed(activity: Activity) = Unit
 }

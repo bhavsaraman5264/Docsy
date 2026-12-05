@@ -37,6 +37,15 @@ class CrashRecorder(context: Context, private val recentEvents: () -> List<Strin
         null
     }
 
+    /** Android se mili baat (atak jana, memory) bhi isi file me, taaki Home wahi "pichhli baar band hui" dikhaye. */
+    fun save(report: String) {
+        try {
+            file.writeText(report)
+        } catch (_: IOException) {
+            // Na likhi gayi to bas yeh report nahi jayegi.
+        }
+    }
+
     fun clear() {
         file.delete()
     }

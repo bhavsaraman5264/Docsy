@@ -48,6 +48,8 @@ class BugReportBuilder(context: Context, private val logBuffer: RingBufferTree) 
         val areaTitle = AREA_TITLES[area] ?: AREA_TITLES.getValue("other")
         appendLine(
             when {
+                crash?.startsWith("Stopped responding") == true -> "Docvue hang: the app stopped responding"
+                crash?.startsWith("Closed by Android") == true -> "Docvue: Android closed the app (out of memory)"
                 crash != null -> "Docvue crash: the app closed suddenly"
                 kind == FeedbackKind.Bug -> "Docvue problem: $areaTitle"
                 kind == FeedbackKind.Suggestion -> "Docvue new tool idea"
@@ -71,7 +73,7 @@ class BugReportBuilder(context: Context, private val logBuffer: RingBufferTree) 
         if (crash != null) {
             // Crash file me pichhli (band hui) session ke events hain. Abhi ke events crash se jude nahi.
             val mapping = "release-mappings/kholo-${BuildConfig.VERSION_NAME}-${BuildConfig.VERSION_CODE}.zip"
-            appendLine("Crash (names are shrunk; decode with retrace and the mapping.txt in $mapping):")
+            appendLine("What happened (names are shrunk; decode with retrace and the mapping.txt in $mapping):")
             append(crash.trimEnd())
             appendLine()
         } else {

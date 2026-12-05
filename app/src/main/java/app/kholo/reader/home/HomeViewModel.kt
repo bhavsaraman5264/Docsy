@@ -48,7 +48,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
         viewModelScope.launch {
-            val crash = withContext(container.dispatchers.io) { container.crashRecorder.pending() }
+            val crash = withContext(container.dispatchers.io) {
+                // Atak jana ya memory se band hona Java crash jaisa pakda nahi jata. Android se pehle puchh lo.
+                container.exitReasons.collect()
+                container.crashRecorder.pending()
+            }
             pendingCrash.value = crash != null
         }
     }

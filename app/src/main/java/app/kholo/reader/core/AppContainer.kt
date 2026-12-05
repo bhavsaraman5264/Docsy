@@ -19,6 +19,7 @@ import app.kholo.reader.pdf.ReadingStateStore
 import app.kholo.reader.recents.RecentsRepository
 import app.kholo.reader.report.BugReportBuilder
 import app.kholo.reader.report.CrashRecorder
+import app.kholo.reader.report.ExitReasons
 import app.kholo.reader.report.ReportSender
 import app.kholo.reader.settings.SettingsRepository
 import app.kholo.reader.tools.PdfTools
@@ -47,6 +48,9 @@ class AppContainer(
     val readingState = ReadingStateStore(store)
     val pdfOpener = PdfOpener(context)
     val bugReports = BugReportBuilder(context, logBuffer)
+
+    /** Pichhli baar app atki ya memory se band hui: Android se puchh kar crash wali report me. */
+    val exitReasons = ExitReasons(context, crashRecorder)
 
     /** Screen band hone ke baad bhi chhota background kaam poora ho, jaise tool ki ginti likhna. */
     private val appScope = CoroutineScope(SupervisorJob() + dispatchers.io)

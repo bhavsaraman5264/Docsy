@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Bundle
 import app.kholo.reader.core.AppContainer
 import app.kholo.reader.core.log.AppLog
+import app.kholo.reader.core.log.FrozenFrames
 import app.kholo.reader.core.log.LogLevel
 import app.kholo.reader.core.log.RingBufferTree
 import app.kholo.reader.debug.DebugHooksImpl
@@ -42,6 +43,8 @@ class KholoApp : Application() {
                 onAllClosed = { container.appUpdater.onAllScreensClosed() },
             ),
         )
+        // 700 ms se lamba atka frame report ke events me, taaki pata chale app kahan atki.
+        registerActivityLifecycleCallbacks(FrozenFrames())
     }
 }
 

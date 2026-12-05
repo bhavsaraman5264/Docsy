@@ -16,8 +16,8 @@ android {
         targetSdk = 36
         // Har nayi build jo phone ya tester tak jaye, isme +1. Report me yahi dikhta hai, isse pata chalta hai ki
         // problem purane version ki hai ya naye ki.
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Docvue server (D:\PDF-opener-usage-worker), aakhir me / nahi. Bug report "/report" par, debug aur release dono se.
         // Usage ginti sirf release se jati hai (AppContainer), taaki testing ginti me na jude.

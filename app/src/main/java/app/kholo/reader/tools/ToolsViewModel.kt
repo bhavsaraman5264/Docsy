@@ -1,5 +1,7 @@
 package app.kholo.reader.tools
 
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -113,7 +115,23 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
     private var sourceFile: File? = null
     private var running: Job? = null
 
+    /**
+     * App peeche gayi ya phone me memory kam: tasveeron ka cache khaali. Screen par dikh rahi tasveer bachi rehti hai,
+     * baaki lautne par dobara banti hai. Isse Android hamari app ko kam maarta hai aur chalta kaam bachta hai.
+     */
+    private val trimmer = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) thumbs.evictAll()
+        }
+
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+        @Deprecated("Purane Android ke liye", ReplaceWith("onTrimMemory"))
+        override fun onLowMemory() = thumbs.evictAll()
+    }
+
     init {
+        container.appContext.registerComponentCallbacks(trimmer)
         if (kind != ToolKind.ShrinkPhoto) {
             viewModelScope.launch(container.dispatchers.io) {
                 try {
@@ -477,6 +495,7 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
     }
 
     override fun onCleared() {
+        container.appContext.unregisterComponentCallbacks(trimmer)
         synchronized(renderGuard) {
             cleared = true
             closeRenderer()

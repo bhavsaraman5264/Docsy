@@ -1,13 +1,13 @@
 [versions]
-agp = "9.3.0"
+agp = "9.5.3"
 kotlin = "2.4.21"
 composeBom = "2026.08.00"
 activityCompose = "1.13.0"
 lifecycle = "2.10.0"
-coroutines = "1.10.2"
+coroutines = "1.11.0"
 androidxPdf = "1.0.0-beta01"
 tracing = "2.0.5"
-datastore = "1.2.1"
+datastore = "1.3.0"
 coreKtx = "1.17.0"
 junit = "4.13.2"
 detekt = "2.0.0-alpha.6"
@@ -32,12 +32,12 @@ androidx-tracing = { module = "androidx.tracing:tracing", version.ref = "tracing
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 test-runner = { module = "androidx.test:runner", version = "1.7.0" }
-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.3.0" }
+test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.4.1" }
 test-ext-junit = { module = "androidx.test.ext:junit", version = "1.3.0" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version = "2.0.27.0" }
 mlkit-document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version = "16.0.0" }
 # Hindi + English text reader, downloaded by Play Services: about 260 KB in the app.
-mlkit-text-devanagari = { module = "com.google.android.gms:play-services-mlkit-text-recognition-devanagari", version = "16.0.1" }
+mlkit-text-devanagari = { module = "com.google.android.gms:play-services-mlkit-text-recognition-devanagari", version = "16.0.2" }
 # Play Store par naya version aaye to user se poochta hai. Sirf Play se install hui app par kaam karta hai.
 play-app-update = { module = "com.google.android.play:app-update", version = "2.1.0" }
 junit = { module = "junit:junit", version.ref = "junit" }

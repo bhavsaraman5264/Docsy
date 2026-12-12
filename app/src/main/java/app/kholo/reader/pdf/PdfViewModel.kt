@@ -6,6 +6,8 @@ import androidx.pdf.PdfDocument
 import app.kholo.reader.core.AppContainer
 import app.kholo.reader.core.log.AppLog
 import app.kholo.reader.core.log.LogTag
+import app.kholo.reader.summary.SummaryState
+import app.kholo.reader.summary.summarizeDocument
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -34,6 +36,39 @@ class PdfViewModel(
     val state: StateFlow<PdfUiState> = _state.asStateFlow()
     private var searchJob: Job? = null
     private var scrollerJob: Job? = null
+
+    /** Read Aloud ke liye page ka text: PDF ka apna, ya scan ka OCR. */
+    private val pageText = PdfPageText(document, container.appContext, container.dispatchers.io)
+
+    /** Jahan user padh raha hai, wahin se sunna shuru. */
+    fun startReading() = container.readAloud.start(this, pageText, _state.value.page, document.pageCount)
+
+    private val _canSummarize = MutableStateFlow(false)
+
+    /** Sirf un phones par jinme Google ka on-device AI hai. Baaki par menu me option dikhta hi nahi. */
+    val canSummarize: StateFlow<Boolean> = _canSummarize.asStateFlow()
+    private val _summary = MutableStateFlow<SummaryState?>(null)
+    val summary: StateFlow<SummaryState?> = _summary.asStateFlow()
+    private var summaryJob: Job? = null
+
+    init {
+        viewModelScope.launch { _canSummarize.value = container.summarizer.available() }
+    }
+
+    fun summarize() {
+        summaryJob?.cancel()
+        _summary.value = SummaryState.Working()
+        summaryJob = viewModelScope.launch {
+            _summary.value = summarizeDocument(pageText, document.pageCount, container.summarizer::summarize) {
+                _summary.value = SummaryState.Working(downloading = true)
+            }
+        }
+    }
+
+    fun closeSummary() {
+        summaryJob?.cancel()
+        _summary.value = null
+    }
 
     fun onPageChanged(page: Int) {
         if (page != _state.value.page) {
@@ -144,6 +179,11 @@ class PdfViewModel(
         if (search.hits.isEmpty()) return@update state
         val next = (search.current + step + search.hits.size) % search.hits.size
         state.copy(search = search.copy(current = next))
+    }
+
+    override fun onCleared() {
+        container.readAloud.stopIfOwner(this)
+        pageText.close()
     }
 
     private fun persist() {

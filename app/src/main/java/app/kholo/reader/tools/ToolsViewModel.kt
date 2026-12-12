@@ -17,6 +17,8 @@ import app.kholo.reader.core.DocResult
 import app.kholo.reader.core.file.toAppError
 import app.kholo.reader.core.log.AppLog
 import app.kholo.reader.core.log.LogTag
+import app.kholo.reader.core.ocr.OCR_SIDE
+import app.kholo.reader.core.ocr.PageOcr
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import java.io.File
 import java.io.FileNotFoundException
@@ -56,6 +58,7 @@ data class ToolResult(
     val note: Int? = null,
     val before: Long = 0L,
     val files: List<File> = listOf(file),
+    val noteCount: Int? = null,
 ) {
     val canOpen: Boolean get() = !mime.startsWith("image/")
     val totalSize: Long get() = files.sumOf(File::length)
@@ -168,7 +171,7 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
             sourceFile = file
         }
         _state.update { it.copy(pageCount = 0, pageOrder = emptyList(), pageTurns = emptyMap(), selectedPage = null) }
-        if (kind == ToolKind.Unlock || kind.input != ToolInputType.Pdf) return
+        if (!kind.countsPagesFirst) return
         val pages = tools.pageCount(file)
         _state.update { it.copy(pageCount = pages, pageOrder = List(pages) { index -> index }, selectedPage = 0) }
     }
@@ -228,8 +231,11 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
             }
         }
         val snapshot = _state.value
-        val base = kind.fixedName ?: safeFileBase(snapshot.inputs.firstOrNull()?.name)
-        val job = ToolJob(snapshot, base, tools, container.contentResolver, sourceFile, files, ::pageImage)
+        val smart = if (kind.namesFromText) snapshot.inputs.firstOrNull()?.let(::smartName) else null
+        val base = smart ?: kind.fixedName ?: safeFileBase(snapshot.inputs.firstOrNull()?.name)
+        val job = ToolJob(snapshot, base, tools, container.contentResolver, sourceFile, files, ::pageImage) {
+            PageOcr(container.appContext)
+        }
         var finished = false
         val output = try {
             runner.run(job, ::step).also { finished = true }
@@ -238,13 +244,14 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
         }
         val single = output.files.singleOrNull()
         val result = if (single != null && output.name == null) {
-            val tail = if (runner.suffix.isEmpty()) "" else "-${runner.suffix}"
+            val tail = if (runner.suffix.isEmpty() || smart != null) "" else "-${runner.suffix}"
             val named = job.named(single, "$base$tail${runner.extension}")
             val before = if (kind.comparesSize) snapshot.inputs.sumOf { it.size } else 0L
-            ToolResult(named, named.name, runner.mime, output.note, before)
+            ToolResult(named, named.name, runner.mime, output.note, before, noteCount = output.noteCount)
         } else {
             val first = output.files.firstOrNull() ?: throw IOException("nothing made")
-            ToolResult(first, output.name ?: first.name, runner.mime, output.note, files = output.files)
+            val name = output.name ?: first.name
+            ToolResult(first, name, runner.mime, output.note, files = output.files, noteCount = output.noteCount)
         }
         AppLog.i(LogTag.OPEN) { "tool=$kind done size=${result.totalSize}" }
         container.usage.count(kind)
@@ -253,6 +260,26 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
 
     private fun keep(file: File) {
         temps += file
+    }
+
+    /**
+     * Photo ka text padh kar naam. Padha na jaye to null, aur purana naam ("scan") chalta hai: tool kabhi nahi
+     * rukta.
+     */
+    private fun smartName(input: ToolInput): String? = try {
+        loadPhoto({ container.contentResolver.openInputStream(input.uri) }, OCR_SIDE)?.let { photo ->
+            try {
+                PageOcr(container.appContext).use { ocr -> ocr.read(photo)?.let(::docName) }
+            } finally {
+                photo.recycle()
+            }
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
     }
 
     /**

@@ -2,6 +2,7 @@ package app.kholo.reader.tools
 
 import android.content.ContentResolver
 import android.graphics.Bitmap
+import app.kholo.reader.core.ocr.PageOcr
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -32,8 +33,14 @@ internal interface ToolRunner {
  * Ek file wale nateeje ka naam ViewModel rakhta hai. Kai files (split, PDF se JPG) apna naam khud rakhti hain,
  * aur [name] poore set ka naam hai.
  */
-internal class ToolOutput(val files: List<File>, val note: Int? = null, val name: String? = null) {
-    constructor(file: File, note: Int? = null) : this(listOf(file), note)
+internal class ToolOutput(
+    val files: List<File>,
+    val note: Int? = null,
+    val name: String? = null,
+    /** [note] me `%d` ho to yeh ginti, jaise "12 jagah badla". */
+    val noteCount: Int? = null,
+) {
+    constructor(file: File, note: Int? = null, noteCount: Int? = null) : this(listOf(file), note, noteCount = noteCount)
 }
 
 /** Kaam shuru hote waqt ki state aur woh sab jo runner ko chahiye. Runner ko Android ki screen se kuch nahi lena. */
@@ -46,6 +53,8 @@ internal class ToolJob(
     private val source: File?,
     private val files: ToolFiles,
     private val pageImage: (page: Int, dpi: Int) -> Bitmap?,
+    /** Photo ka text padhne wala. Har kaam apna banata aur band karta hai. */
+    private val ocr: () -> PageOcr,
 ) {
     val inputs: List<ToolInput> get() = state.inputs
 
@@ -71,6 +80,8 @@ internal class ToolJob(
     fun mimeOf(input: ToolInput): String? = resolver.getType(input.uri)
 
     fun pageImage(page: Int, dpi: Int): Bitmap? = pageImage.invoke(page, dpi)
+
+    fun newOcr(): PageOcr = ocr()
 }
 
 /** Runner ki banayi har file yahin se aati hai, taaki Cancel ya screen band hone par sab mit jaye. */

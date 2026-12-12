@@ -42,6 +42,7 @@ import app.kholo.reader.BuildConfig
 import app.kholo.reader.R
 import app.kholo.reader.core.usage.UsageCounter
 import app.kholo.reader.ui.components.AppTopBar
+import app.kholo.reader.ui.components.CodeOzMark
 import app.kholo.reader.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
@@ -56,6 +57,7 @@ fun SettingsScreen(
 ) {
     val theme by settings.theme.collectAsStateWithLifecycle(initialValue = ThemeMode.Light)
     val sharing by usage.sharing.collectAsStateWithLifecycle(initialValue = true)
+    val readInBackground by settings.readAloudBackground.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -84,6 +86,12 @@ fun SettingsScreen(
                     activity?.let { LanguageStore.set(it, choice) }
                 },
             )
+            SwitchRow(
+                title = stringResource(R.string.read_aloud_background),
+                detail = stringResource(R.string.read_aloud_background_detail),
+                checked = readInBackground == true,
+                onChange = { scope.launch { settings.setReadAloudBackground(it) } },
+            )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(
                 text = stringResource(R.string.feedback_section),
@@ -103,12 +111,7 @@ fun SettingsScreen(
                 onChange = { scope.launch { usage.setSharing(it) } },
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(
-                text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                modifier = Modifier.padding(horizontal = Spacing.screenPadding, vertical = Spacing.l),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            AboutMaker()
         }
     }
 }
@@ -221,5 +224,34 @@ private fun <T> DropdownRow(
                 }
             }
         }
+    }
+}
+
+/** Banane wale ki pehchan: Code-oz ka nishan, naam, college aur app ka version. */
+@Composable
+private fun AboutMaker() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.screenPadding, vertical = Spacing.l),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        CodeOzMark(ink = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = stringResource(R.string.about_made_by),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.about_college),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

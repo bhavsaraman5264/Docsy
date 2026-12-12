@@ -27,6 +27,14 @@ class SafeZip(file: File) : Closeable {
 
     fun exists(name: String): Boolean = zip.getEntry(name) != null
 
+    /** Andar ki saari files ke naam, folder chhod kar. */
+    fun names(): List<String> = zip.entries().asSequence().filterNot { it.isDirectory }.map { it.name }.toList()
+
+    /** Poori file memory me. Sirf XML jaisi chhoti files ke liye; ginti yahan bhi lagti hai. */
+    fun bytes(name: String): ByteArray? = open(name)?.use { it.readBytes() }
+
+    fun text(name: String): String? = bytes(name)?.toString(Charsets.UTF_8)
+
     fun open(name: String): InputStream? {
         val entry = zip.getEntry(name) ?: return null
         return Counting(zip.getInputStream(entry))
@@ -38,11 +46,7 @@ class SafeZip(file: File) : Closeable {
         override fun read(): Int = super.read().also { if (it >= 0) count(1) }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also {
-            if (it >
-                0
-            ) {
-                count(it)
-            }
+            if (it > 0) count(it)
         }
 
         private fun count(bytes: Int) {

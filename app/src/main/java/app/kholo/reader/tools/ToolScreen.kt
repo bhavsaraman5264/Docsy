@@ -136,7 +136,7 @@ private fun ResultView(result: ToolResult, actions: ToolActions, onReview: (() -
         }
         result.note?.let {
             Text(
-                text = stringResource(it),
+                text = result.noteCount?.let { count -> stringResource(it, count) } ?: stringResource(it),
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium)
@@ -304,7 +304,7 @@ private fun PickPrompt(kind: ToolKind, onPick: () -> Unit, modifier: Modifier) {
 }
 
 internal fun pickLabel(kind: ToolKind, hasInputs: Boolean = false): Int = when {
-    kind == ToolKind.Scan -> R.string.tool_add_page
+    kind == ToolKind.Scan || kind == ToolKind.ScanToWord -> R.string.tool_add_page
     kind == ToolKind.IdCard -> if (hasInputs) R.string.id_card_add_side else R.string.id_card_scan
     kind.multipleInputs && hasInputs -> R.string.tool_add_more
     else -> R.string.tool_pick_file

@@ -144,26 +144,42 @@ fun IntroPage(splashIcon: IntRect? = null) {
             Spacer(Modifier.height(if (short) SHORT_DOTS_GAP else DOTS_GAP))
             LoadingDots(bar.content, Modifier.rise(reveal, DOTS_AT, risePx))
         }
-        Row(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = if (short) Spacing.s else Spacing.xl)
                 .rise(reveal, FOOTER_AT, risePx),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            Icon(
-                painterResource(R.drawable.ic_lock),
-                contentDescription = null,
-                modifier = Modifier.size(LOCK_SIZE),
-                tint = bar.quiet,
-            )
-            Text(
-                text = stringResource(R.string.intro_private),
-                color = bar.quiet,
-                style = MaterialTheme.typography.labelMedium,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_lock),
+                    contentDescription = null,
+                    modifier = Modifier.size(LOCK_SIZE),
+                    tint = bar.quiet,
+                )
+                Text(
+                    text = stringResource(R.string.intro_private),
+                    color = bar.quiet,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.powered_by),
+                    color = bar.quiet,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                CodeOzMark(ink = bar.content)
+            }
         }
     }
 }

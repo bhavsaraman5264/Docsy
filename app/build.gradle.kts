@@ -16,8 +16,8 @@ android {
         targetSdk = 36
         // Har nayi build jo phone ya tester tak jaye, isme +1. Report me yahi dikhta hai, isse pata chalta hai ki
         // problem purane version ki hai ya naye ki.
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 10
+        versionName = "0.1.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Docvue server (D:\PDF-opener-usage-worker), aakhir me / nahi. Bug report "/report" par, debug aur release dono se.
         // Usage ginti sirf release se jati hai (AppContainer), taaki testing ginti me na jude.
@@ -107,6 +107,7 @@ dependencies {
     // Scanner Google Play Services me chalta hai. App me sirf ~300 KB ka client judta hai.
     implementation(libs.mlkit.document.scanner)
     implementation(libs.mlkit.text.devanagari)
+    implementation(libs.mlkit.genai.summarization)
     implementation(libs.play.app.update)
 
     debugImplementation(libs.compose.ui.tooling)

@@ -28,6 +28,8 @@ fun OpenFailedScreen(
     onOpenElsewhere: () -> Unit,
     onPickAgain: () -> Unit,
     onReport: () -> Unit,
+    /** Sirf kharab PDF par: Repair tool me kholta hai. */
+    onRepair: (() -> Unit)? = null,
 ) {
     Scaffold(topBar = {
         AppTopBar(title = stringResource(R.string.app_name), subtitle = name, onBack = onBack)
@@ -38,9 +40,19 @@ fun OpenFailedScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.s),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    if (onRepair != null) {
+                        Button(onClick = onRepair, shape = MaterialTheme.shapes.small) {
+                            Text(stringResource(R.string.tool_repair))
+                        }
+                    }
                     if (error == AppError.NeedsAccess) {
                         Button(onClick = onPickAgain, shape = MaterialTheme.shapes.small) {
                             Text(stringResource(R.string.tool_pick_file))
+                        }
+                    } else if (error != AppError.FileGone && onRepair != null) {
+                        // Repair hi pehla rasta hai, doosri app usse neeche.
+                        OutlinedButton(onClick = onOpenElsewhere, shape = MaterialTheme.shapes.small) {
+                            Text(stringResource(R.string.action_open_elsewhere))
                         }
                     } else if (error != AppError.FileGone) {
                         Button(onClick = onOpenElsewhere, shape = MaterialTheme.shapes.small) {

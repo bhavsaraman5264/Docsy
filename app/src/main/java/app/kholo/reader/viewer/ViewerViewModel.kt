@@ -201,7 +201,7 @@ class ViewerViewModel(private val uri: Uri, private val container: AppContainer)
         when (val result = container.pdfOpener.open(uri, password)) {
             is DocResult.Success -> ready(result.value, name)
             is DocResult.Failure -> when {
-                result.error != AppError.WrongPassword -> fail(result.error, name)
+                result.error != AppError.WrongPassword -> fail(result.error, name, pdf = true)
                 // Fallback engine sahi password par bhi yahi error deta hai, isliye password maangna bekaar hai.
                 !PdfCapabilities.current().fullFeatures -> fail(AppError.PasswordUnsupported, name)
                 else -> _state.value = ViewerUiState.NeedsPassword(name, failedAttempt = password != null)
@@ -212,7 +212,7 @@ class ViewerViewModel(private val uri: Uri, private val container: AppContainer)
     private suspend fun ready(opened: PdfDocument, name: String) {
         if (opened.pageCount <= 0) {
             closeQuietly(opened)
-            fail(AppError.Corrupt, name)
+            fail(AppError.Corrupt, name, pdf = true)
             return
         }
         document = opened
@@ -238,10 +238,10 @@ class ViewerViewModel(private val uri: Uri, private val container: AppContainer)
         )
     }
 
-    private suspend fun fail(error: AppError, name: String?) {
+    private suspend fun fail(error: AppError, name: String?, pdf: Boolean = false) {
         AppLog.w(LogTag.OPEN) { "open failed error=${error.javaClass.simpleName}" }
         if (error == AppError.FileGone) container.recents.removeUnavailable(uri.toString())
-        _state.value = ViewerUiState.Failed(error, name)
+        _state.value = ViewerUiState.Failed(error, name, canRepair = pdf && error == AppError.Corrupt)
     }
 
     @Suppress("TooGenericExceptionCaught") // Engine ka process band ho chuka ho to close kuch bhi phenk sakta hai.

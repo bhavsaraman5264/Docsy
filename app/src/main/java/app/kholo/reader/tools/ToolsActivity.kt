@@ -7,14 +7,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +27,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.kholo.reader.KholoApp
 import app.kholo.reader.R
 import app.kholo.reader.ViewerActivity
-import app.kholo.reader.core.file.COPY_BUFFER
+import app.kholo.reader.core.file.CreateDocumentAny
+import app.kholo.reader.core.file.writeTo
+import app.kholo.reader.core.startSafely
+import app.kholo.reader.core.toast
 import app.kholo.reader.scan.SmartScanner
 import app.kholo.reader.settings.LanguageStore
 import app.kholo.reader.ui.adaptive.preferHighRefreshRate
@@ -121,7 +122,7 @@ class ToolsActivity : ComponentActivity() {
                         ToolKind.Photos -> pickPhotos.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                         )
-                        ToolKind.Scan, ToolKind.IdCard -> SmartScanner(this).start(
+                        ToolKind.Scan, ToolKind.IdCard, ToolKind.ScanToWord -> SmartScanner(this).start(
                             pageLimit = kind.maxInputs - viewModel.state.value.inputs.size,
                             onReady = { scanner.launch(IntentSenderRequest.Builder(it).build()) },
                             onUnavailable = withoutScanner,
@@ -129,8 +130,7 @@ class ToolsActivity : ComponentActivity() {
                         ToolKind.ShrinkPhoto -> pickPhoto.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                         )
-                        ToolKind.Merge -> pickMany.launch(kind.input.mimes)
-                        else -> pickOne.launch(kind.input.mimes)
+                        else -> (if (kind.joinsFiles) pickMany else pickOne).launch(kind.input.mimes)
                     }
                 }
                 LaunchedEffect(Unit) {
@@ -183,21 +183,7 @@ class ToolsActivity : ComponentActivity() {
         R.string.error_file_gone
     }
 
-    private fun write(file: File, target: Uri): Int = try {
-        val stream = contentResolver.openOutputStream(target)
-        if (stream == null) {
-            R.string.error_file_gone
-        } else {
-            stream.use { out -> file.inputStream().use { it.copyTo(out, COPY_BUFFER) } }
-            R.string.tool_saved
-        }
-    } catch (_: IOException) {
-        R.string.error_no_space
-    } catch (_: SecurityException) {
-        R.string.error_file_gone
-    } catch (_: IllegalArgumentException) {
-        R.string.error_file_gone
-    }
+    private fun write(file: File, target: Uri): Int = contentResolver.writeTo(target) { file.inputStream() }
 
     private fun share(result: ToolResult) {
         val uris = result.files.map { FileProvider.getUriForFile(this, authority, it) }
@@ -215,44 +201,16 @@ class ToolsActivity : ComponentActivity() {
             Intent(Intent.ACTION_SEND).setType(result.mime).putExtra(Intent.EXTRA_STREAM, uris.first())
         }
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        launch(Intent.createChooser(send, null))
+        startSafely(Intent.createChooser(send, null))
     }
 
     private fun open(result: ToolResult) {
         val uri = FileProvider.getUriForFile(this, authority, result.file)
-        launch(Intent(Intent.ACTION_VIEW, uri, this, ViewerActivity::class.java))
-    }
-
-    private fun launch(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            toast(R.string.error_no_app)
-        }
-    }
-
-    private fun toast(message: Int) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        startSafely(Intent(Intent.ACTION_VIEW, uri, this, ViewerActivity::class.java))
     }
 
     companion object {
         fun intent(context: Context, kind: ToolKind): Intent =
             Intent(context, ToolsActivity::class.java).putExtra(EXTRA_TOOL, kind.name)
-    }
-}
-
-/** Save ke waqt naam aur type dono dena hota hai. */
-private class CreateDocumentAny : ActivityResultContract<Pair<String, String>, Uri?>() {
-    override fun createIntent(context: Context, input: Pair<String, String>): Intent =
-        Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType(input.second)
-            .putExtra(Intent.EXTRA_TITLE, input.first)
-
-    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-        intent?.data.takeIf { resultCode == RESULT_OK_CODE }
-
-    private companion object {
-        const val RESULT_OK_CODE = -1
     }
 }

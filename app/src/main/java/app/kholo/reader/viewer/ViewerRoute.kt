@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.kholo.reader.core.AppContainer
+import app.kholo.reader.core.AppError
 import app.kholo.reader.docx.DocxScreen
 import app.kholo.reader.open.DocumentType
 import app.kholo.reader.pdf.PdfScreen
@@ -23,15 +24,7 @@ import app.kholo.reader.ui.theme.LocalReaderBackground
 import app.kholo.reader.unlock.UnlockScreen
 
 @Composable
-fun ViewerRoute(
-    uri: Uri,
-    container: AppContainer,
-    onBack: () -> Unit,
-    onShare: () -> Unit,
-    onOpenElsewhere: () -> Unit,
-    onPickAgain: () -> Unit,
-    onReport: (String) -> Unit,
-) {
+fun ViewerRoute(uri: Uri, container: AppContainer, host: ViewerHost) {
     val viewModel: ViewerViewModel = viewModel(
         factory = viewModelFactory { initializer { ViewerViewModel(uri, container) } },
     )
@@ -48,28 +41,15 @@ fun ViewerRoute(
             detailsFailed = current.detailsFailed,
             onPassword = viewModel::submitPassword,
             onDetails = viewModel::unlockWith,
-            onBack = onBack,
+            onBack = host.onBack,
         )
 
-        is ViewerUiState.Failed -> OpenFailedScreen(
-            error = current.error,
-            name = current.name,
-            onBack = onBack,
-            onOpenElsewhere = onOpenElsewhere,
-            onPickAgain = onPickAgain,
-            onReport = { onReport("open") },
-        )
+        is ViewerUiState.Failed -> OpenFailed(host, current.error, current.name, current.canRepair)
 
         is ViewerUiState.Other -> {
-            val actions = ReaderActions(
-                onBack = onBack,
-                onShare = onShare,
-                onOpenElsewhere = onOpenElsewhere,
-                onReport = { onReport("open") },
-                failed = { error ->
-                    OpenFailedScreen(error, current.name, onBack, onOpenElsewhere, onPickAgain) { onReport("open") }
-                },
-            )
+            val actions = host.actionsFor(current.name, REPORT_OPEN) { error ->
+                OpenFailed(host, error, current.name)
+            }
             when (current.type) {
                 DocumentType.Csv, DocumentType.Xlsx, DocumentType.Xls ->
                     GridScreen(
@@ -98,10 +78,34 @@ fun ViewerRoute(
         is ViewerUiState.Ready -> PdfScreen(
             doc = current.doc,
             container = container,
-            onBack = onBack,
-            onShare = onShare,
-            onOpenElsewhere = onOpenElsewhere,
-            onReport = { onReport("zoom") },
+            actions = host.actionsFor(current.doc.name, REPORT_ZOOM) { error ->
+                OpenFailed(host, error, current.doc.name)
+            },
         )
     }
 }
+
+/** Report me category: PDF me zyada shikayat zoom ki hoti hai, baaki me kholne ki. */
+private const val REPORT_OPEN = "open"
+private const val REPORT_ZOOM = "zoom"
+
+private fun ViewerHost.actionsFor(name: String?, reportCategory: String, failed: @Composable (AppError) -> Unit) =
+    ReaderActions(
+        onBack = onBack,
+        onSave = { onSave(name) },
+        onShare = onShare,
+        onOpenElsewhere = onOpenElsewhere,
+        onReport = { onReport(reportCategory) },
+        failed = failed,
+    )
+
+@Composable
+private fun OpenFailed(host: ViewerHost, error: AppError, name: String?, canRepair: Boolean = false) = OpenFailedScreen(
+    error = error,
+    name = name,
+    onBack = host.onBack,
+    onOpenElsewhere = host.onOpenElsewhere,
+    onPickAgain = host.onPickAgain,
+    onReport = { host.onReport(REPORT_OPEN) },
+    onRepair = host.onRepair.takeIf { canRepair },
+)

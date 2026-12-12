@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +63,7 @@ import app.kholo.reader.ui.theme.Spacing
 import app.kholo.reader.viewer.DocumentScaffold
 import app.kholo.reader.viewer.ReaderActions
 import app.kholo.reader.viewer.findBarOf
+import app.kholo.reader.word.WordCountDialog
 import kotlinx.coroutines.launch
 
 private val READING_WIDTH = 680.dp
@@ -92,9 +94,13 @@ fun DocxScreen(
     val pageMode by container.settings.wordPageView.collectAsStateWithLifecycle(initialValue = true)
     val scope = rememberCoroutineScope()
     val showPage = type == DocumentType.Docx && pageMode
+    var showCount by rememberSaveable { mutableStateOf(false) }
+    val ready = (state as? LoadState.Ready)?.value
+    val isWord = type == DocumentType.Docx || type == DocumentType.Doc
     DocumentScaffold(
         title = name,
         actions = actions,
+        menuExtra = if (isWord && ready != null) listOf(R.string.word_count to { showCount = true }) else emptyList(),
         barActions = {
             if (state is LoadState.Ready) FindAction(viewModel.find::open)
             if (type == DocumentType.Docx) {
@@ -120,6 +126,7 @@ fun DocxScreen(
             }
         }
     }
+    if (showCount && ready != null) WordCountDialog(ready) { showCount = false }
 }
 
 @Composable

@@ -20,6 +20,7 @@ enum class ToolInputType(val suffix: String, val label: String, val mimes: Array
 enum class ToolGroup(@param:StringRes val title: Int) {
     Pdf(R.string.tools_group_pdf),
     Convert(R.string.tools_group_convert),
+    Word(R.string.tools_group_word),
     Photo(R.string.tools_group_photo),
 }
 
@@ -39,7 +40,14 @@ enum class ToolKind(
     Unlock(R.string.tool_unlock, R.string.tool_unlock_hint, R.drawable.ic_lock_open, ToolGroup.Pdf),
     Organize(R.string.tool_organize, R.string.tool_organize_hint, R.drawable.ic_swap, ToolGroup.Pdf),
     Watermark(R.string.tool_watermark, R.string.tool_watermark_hint, R.drawable.ic_watermark, ToolGroup.Pdf),
+    RemoveWatermark(
+        R.string.tool_remove_watermark,
+        R.string.tool_remove_watermark_hint,
+        R.drawable.ic_watermark,
+        ToolGroup.Pdf,
+    ),
     PageNumbers(R.string.tool_page_numbers, R.string.tool_page_numbers_hint, R.drawable.ic_numbers, ToolGroup.Pdf),
+    Repair(R.string.tool_repair, R.string.tool_repair_hint, R.drawable.ic_check, ToolGroup.Pdf),
     PdfToWord(R.string.tool_pdf_to_word, R.string.tool_pdf_to_word_hint, R.drawable.ic_description, ToolGroup.Convert),
     WordToPdf(
         R.string.tool_word_to_pdf,
@@ -56,6 +64,19 @@ enum class ToolKind(
         ToolInputType.Text,
     ),
     Text(R.string.tool_text, R.string.tool_text_hint, R.drawable.ic_description, ToolGroup.Convert),
+    ScanToWord(
+        R.string.tool_scan_to_word,
+        R.string.tool_scan_to_word_hint,
+        R.drawable.ic_camera,
+        ToolGroup.Word,
+        ToolInputType.Image,
+    ),
+    CompressWord(R.string.tool_compress_word, R.string.tool_compress_word_hint, R.drawable.ic_compress),
+    MergeWord(R.string.tool_merge_word, R.string.tool_merge_word_hint, R.drawable.ic_merge),
+    WordToImages(R.string.tool_word_to_jpg, R.string.tool_word_to_jpg_hint, R.drawable.ic_image),
+    ReplaceWord(R.string.tool_replace_word, R.string.tool_replace_word_hint, R.drawable.ic_search),
+    UnlockWord(R.string.tool_unlock_word, R.string.tool_unlock_word_hint, R.drawable.ic_lock_open),
+    CleanWord(R.string.tool_clean_word, R.string.tool_clean_word_hint, R.drawable.ic_clean),
     Scan(R.string.tool_scan, R.string.tool_scan_hint, R.drawable.ic_camera, ToolGroup.Photo, ToolInputType.Image),
     CleanScan(
         R.string.tool_clean_scan,
@@ -87,13 +108,26 @@ enum class ToolKind(
     ),
     ;
 
-    val multipleInputs: Boolean get() = this == Photos || this == Scan || this == Merge || this == IdCard
+    /** Word file lene wala Word tool. */
+    constructor(@StringRes title: Int, @StringRes hint: Int, @DrawableRes icon: Int) :
+        this(title, hint, icon, ToolGroup.Word, ToolInputType.Word)
+
+    val multipleInputs: Boolean
+        get() = this == Photos ||
+            this == Scan ||
+            this == Merge ||
+            this == IdCard ||
+            this == ScanToWord ||
+            this == MergeWord
+
+    /** Kai file chun kar jodne wale tools: file picker ek saath kai file deta hai. */
+    val joinsFiles: Boolean get() = this == Merge || this == MergeWord
 
     /** ID card ke do hi hisse hain. Photos me bhi had hai, taaki 500 photo ek saath memory me na aayen. */
     val maxInputs: Int
         get() = when (this) {
             IdCard -> ID_CARD_SIDES
-            Photos, Scan -> MAX_PHOTOS
+            Photos, Scan, ScanToWord -> MAX_PHOTOS
             else -> Int.MAX_VALUE
         }
 
@@ -102,14 +136,24 @@ enum class ToolKind(
         get() = when (this) {
             Scan -> "scan"
             IdCard -> "id-card"
+            ScanToWord -> "scan-text"
             else -> null
         }
 
+    /** Photo se bani PDF ka naam pehli photo ka text padh kar, jaise "Aadhaar card". Dekho [docName]. */
+    val namesFromText: Boolean get() = this == Scan || this == IdCard || this == Photos
+
     /** Google ka scanner kinare kaat kar page seedha karta hai. In tools me photo usi se aati hai, mile to. */
-    val usesScanner: Boolean get() = this == Scan || this == IdCard
+    val usesScanner: Boolean get() = this == Scan || this == IdCard || this == ScanToWord
+
+    /**
+     * File chunte hi page gin lo, taaki password ya kharab file ka pata kaam dabane se pehle chale. Unlock ko password
+     * chahiye, aur Repair ki file to kharab hi hai: unme ginti kaam ke waqt hoti hai.
+     */
+    val countsPagesFirst: Boolean get() = input == ToolInputType.Pdf && this != Unlock && this != Repair
 
     /** Sirf chhota karne wale tools me "pehle aur baad ka size" ka matlab hai. Baaki me file hi doosri hai. */
-    val comparesSize: Boolean get() = this == Compress || this == ShrinkPhoto
+    val comparesSize: Boolean get() = this == Compress || this == ShrinkPhoto || this == CompressWord
 
     /** Badalne wale tools ka badge batata hai kya kismein badlega. Baaki ka badge icon hai. */
     val flow: Pair<String, String>?
@@ -120,17 +164,19 @@ enum class ToolKind(
             Text -> "PDF" to "TXT"
             Photos -> "JPG" to "PDF"
             PdfToImages -> "PDF" to "JPG"
+            ScanToWord -> "JPG" to "DOC"
+            WordToImages -> "DOC" to "JPG"
             else -> null
         }
 
     val tone: ToolTone
         get() = when (this) {
-            Compress, Extract -> ToolTone.Orange
-            Merge -> ToolTone.Blue
-            Organize -> ToolTone.Plum
+            Compress, Extract, CompressWord -> ToolTone.Orange
+            Merge, MergeWord -> ToolTone.Blue
+            Organize, CleanWord -> ToolTone.Plum
             Lock -> ToolTone.Red
-            Unlock, Scan, CleanScan -> ToolTone.Green
-            Watermark, PageNumbers -> ToolTone.Blue
+            Unlock, Scan, CleanScan, Repair, ScanToWord, UnlockWord -> ToolTone.Green
+            Watermark, RemoveWatermark, PageNumbers -> ToolTone.Blue
             IdCard -> ToolTone.Plum
             else -> ToolTone.Teal
         }

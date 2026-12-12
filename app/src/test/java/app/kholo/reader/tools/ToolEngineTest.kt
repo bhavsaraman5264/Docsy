@@ -129,7 +129,7 @@ class ToolEngineTest {
     @Test
     fun onlyShrinkingToolsCompareSizes() {
         val comparing = ToolKind.entries.filter { it.comparesSize }.toSet()
-        assertEquals(setOf(ToolKind.Compress, ToolKind.ShrinkPhoto), comparing)
+        assertEquals(setOf(ToolKind.Compress, ToolKind.CompressWord, ToolKind.ShrinkPhoto), comparing)
     }
 
     @Test

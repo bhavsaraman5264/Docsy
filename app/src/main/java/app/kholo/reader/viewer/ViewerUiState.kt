@@ -29,5 +29,6 @@ sealed interface ViewerUiState {
         val content: OfficeContent? = null,
     ) : ViewerUiState
 
-    data class Failed(val error: AppError, val name: String?) : ViewerUiState
+    /** [canRepair]: PDF hai par khul nahi rahi. Repair tool ise aksar theek kar deta hai. */
+    data class Failed(val error: AppError, val name: String?, val canRepair: Boolean = false) : ViewerUiState
 }

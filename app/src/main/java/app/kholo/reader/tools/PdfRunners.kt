@@ -158,3 +158,31 @@ internal class PageNumbersRunner(private val style: NumberStyle, private val pla
         return ToolOutput(out)
     }
 }
+
+/** Sirf woh watermark jo PDF khud watermark batati hai, dekho [removeWatermarks]. */
+internal object RemoveWatermarkRunner : ToolRunner {
+    override val suffix = "no-watermark"
+
+    override fun run(job: ToolJob, progress: ToolProgress): ToolOutput {
+        val out = job.newFile()
+        var pages = 0
+        job.pdf.edit(job.source(), out) { pages = it.removeWatermarks(progress) }
+        return ToolOutput(out, if (pages == 0) R.string.unmark_none_found else null)
+    }
+}
+
+/**
+ * Tooti PDF ko theek karna. PDFBox toota xref ya adhoori file bhi poori padh kar dhoondh leta hai, aur dobara likhne
+ * par file ka dhaancha naya aur sahi banta hai. Itni kharab ho ki PDFBox bhi na padh sake to "kharab file" wali galti.
+ */
+internal object RepairRunner : ToolRunner {
+    override val suffix = "repaired"
+
+    override fun run(job: ToolJob, progress: ToolProgress): ToolOutput {
+        val out = job.newFile()
+        progress(0, 1)
+        // Ek bhi page na bacha to file khaali nahi, kharab hai: "file nahi khulti" wala sandesh.
+        job.pdf.edit(job.source(), out) { if (it.numberOfPages <= 0) throw IOException("nothing to repair") }
+        return ToolOutput(out)
+    }
+}

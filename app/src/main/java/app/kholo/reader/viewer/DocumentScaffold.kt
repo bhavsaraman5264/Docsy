@@ -38,11 +38,12 @@ fun DocumentScaffold(
     actions: ReaderActions,
     barActions: @Composable RowScope.() -> Unit = {},
     findBar: (@Composable () -> Unit)? = null,
+    menuExtra: List<Pair<Int, () -> Unit>> = emptyList(),
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
         topBar = {
-            if (findBar != null) findBar() else DocumentTopBar(title, actions, barActions)
+            if (findBar != null) findBar() else DocumentTopBar(title, actions, barActions, menuExtra)
         },
     ) { padding ->
         content(Modifier.padding(padding))
@@ -50,31 +51,45 @@ fun DocumentScaffold(
 }
 
 @Composable
-private fun DocumentTopBar(title: String, actions: ReaderActions, barActions: @Composable RowScope.() -> Unit) {
+private fun DocumentTopBar(
+    title: String,
+    actions: ReaderActions,
+    barActions: @Composable RowScope.() -> Unit,
+    menuExtra: List<Pair<Int, () -> Unit>>,
+) {
     AppTopBar(
         title = stringResource(R.string.app_name),
         subtitle = title,
         onBack = actions.onBack,
     ) {
         barActions()
-        var open by remember { mutableStateOf(false) }
-        Box {
-            IconButton(onClick = { open = true }) {
-                Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.action_more))
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                val item: @Composable (Int, () -> Unit) -> Unit = { label, action ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
-                        onClick = {
-                            open = false
-                            action()
-                        },
-                    )
-                }
-                item(R.string.action_share, actions.onShare)
-                item(R.string.action_open_elsewhere, actions.onOpenElsewhere)
-                item(R.string.action_report, actions.onReport)
+        ReaderMenu(actions, menuExtra)
+    }
+}
+
+/** Teen bindu wala menu, har reader me ek jaisa. [extra] (label se kaam) sabse upar, jaise PDF me ghumana. */
+@Composable
+fun ReaderMenu(actions: ReaderActions, extra: List<Pair<Int, () -> Unit>> = emptyList()) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.action_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val items = extra + listOf(
+                R.string.action_save_copy to actions.onSave,
+                R.string.action_share to actions.onShare,
+                R.string.action_open_elsewhere to actions.onOpenElsewhere,
+                R.string.action_report to actions.onReport,
+            )
+            items.forEach { (label, action) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
             }
         }
     }

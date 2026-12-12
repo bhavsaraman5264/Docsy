@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,8 +22,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +49,11 @@ import androidx.pdf.PdfPoint
 import androidx.pdf.PdfRect
 import app.kholo.reader.R
 import app.kholo.reader.core.AppContainer
+import app.kholo.reader.speech.ReadAloud
+import app.kholo.reader.speech.ReadAloudBar
+import app.kholo.reader.speech.ReadAloudState
+import app.kholo.reader.speech.rememberListen
+import app.kholo.reader.summary.SummaryDialog
 import app.kholo.reader.ui.components.AppTopBar
 import app.kholo.reader.ui.components.JumpDialog
 import app.kholo.reader.ui.components.PageJump
@@ -62,26 +64,23 @@ import app.kholo.reader.ui.theme.LocalReaderBackground
 import app.kholo.reader.ui.theme.ReaderBackgroundDark
 import app.kholo.reader.ui.theme.Spacing
 import app.kholo.reader.viewer.OpenDocument
+import app.kholo.reader.viewer.ReaderActions
+import app.kholo.reader.viewer.ReaderMenu
 
 private val TOP_BAR_HEIGHT = 56.dp
 private const val HIGHLIGHT_COLOR = 0x80FFEB3B.toInt()
 private const val CURRENT_HIGHLIGHT_COLOR = 0x80FF9800.toInt()
 
 @Composable
-fun PdfScreen(
-    doc: OpenDocument,
-    container: AppContainer,
-    onBack: () -> Unit,
-    onShare: () -> Unit,
-    onOpenElsewhere: () -> Unit,
-    onReport: () -> Unit,
-) {
+fun PdfScreen(doc: OpenDocument, container: AppContainer, actions: ReaderActions) {
     val viewModel: PdfViewModel = viewModel(
         factory = viewModelFactory {
             initializer { PdfViewModel(doc.document, doc.uri, doc.reading, container) }
         },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val canSummarize by viewModel.canSummarize.collectAsStateWithLifecycle()
+    val summary by viewModel.summary.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fullFeatures = remember { PdfCapabilities.current().fullFeatures }
@@ -111,6 +110,8 @@ fun PdfScreen(
     LaunchedEffect(state.rotation) { host.setPageRotation(state.rotation) }
     SearchEffect(state.search, host)
     BackHandler(enabled = state.search != null) { viewModel.closeSearch() }
+    val listen = rememberListen(container.readAloud, container.settings, viewModel::startReading)
+    FollowReading(container.readAloud, host, state.page)
 
     val background = if (state.night) ReaderBackgroundDark else LocalReaderBackground.current
 
@@ -139,7 +140,13 @@ fun PdfScreen(
                         onClose = viewModel::closeSearch,
                     )
                 } else {
-                    AppTopBar(title = stringResource(R.string.app_name), subtitle = doc.name, onBack = onBack) {
+                    AppTopBar(title = stringResource(R.string.app_name), subtitle = doc.name, onBack = actions.onBack) {
+                        IconButton(onClick = listen) {
+                            Icon(
+                                painterResource(R.drawable.ic_volume_up),
+                                contentDescription = stringResource(R.string.read_aloud),
+                            )
+                        }
                         if (fullFeatures) {
                             IconButton(onClick = viewModel::openSearch) {
                                 Icon(
@@ -149,18 +156,20 @@ fun PdfScreen(
                             }
                         }
                         ReaderMenu(
-                            night = state.night,
-                            onRotate = viewModel::rotate,
-                            onNight = viewModel::toggleNight,
-                            onShare = onShare,
-                            onOpenElsewhere = onOpenElsewhere,
-                            onReport = onReport,
+                            actions = actions,
+                            extra = listOfNotNull(
+                                (R.string.summary to viewModel::summarize).takeIf { canSummarize },
+                                R.string.action_rotate to viewModel::rotate,
+                                (if (state.night) R.string.action_night_off else R.string.action_night_on) to
+                                    viewModel::toggleNight,
+                            ),
                         )
                     }
                 }
             }
             AnimatedVisibility(
-                visible = state.pageCount >= MIN_SCROLLER_PAGES && state.search == null &&
+                visible = state.pageCount >= MIN_SCROLLER_PAGES &&
+                    state.search == null &&
                     (state.controlsVisible || state.scrollerVisible || state.scrubbing),
                 enter = fadeIn(),
                 exit = fadeOut(),
@@ -179,20 +188,22 @@ fun PdfScreen(
                     onClick = { viewModel.showPageJump(true) },
                 )
             }
-            AnimatedVisibility(
-                visible = state.controlsVisible || !state.atFit,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                BottomControls(
-                    page = state.page,
-                    pageCount = state.pageCount,
-                    showPage = state.controlsVisible,
-                    showFit = !state.atFit,
-                    onPageClick = { viewModel.showPageJump(true) },
-                    onFit = zoom::fit,
-                )
+            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
+                ReadAloudBar(container.readAloud, Modifier.padding(vertical = Spacing.s))
+                AnimatedVisibility(
+                    visible = state.controlsVisible || !state.atFit,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    BottomControls(
+                        page = state.page,
+                        pageCount = state.pageCount,
+                        showPage = state.controlsVisible,
+                        showFit = !state.atFit,
+                        onPageClick = { viewModel.showPageJump(true) },
+                        onFit = zoom::fit,
+                    )
+                }
             }
         }
     }
@@ -207,6 +218,7 @@ fun PdfScreen(
             onDismiss = { viewModel.showPageJump(false) },
         )
     }
+    summary?.let { SummaryDialog(it, viewModel::closeSummary) }
 }
 
 /** Night me toolbar bhi dark, chahe app ki theme light ho. */
@@ -234,36 +246,13 @@ private fun SearchEffect(search: PdfSearchState?, host: PdfViewHost) {
     }
 }
 
+/** Jo page padha ja raha hai woh screen par rahe. User ka apna scroll tab tak nahi chheda jab tak page na badle. */
 @Composable
-private fun ReaderMenu(
-    night: Boolean,
-    onRotate: () -> Unit,
-    onNight: () -> Unit,
-    onShare: () -> Unit,
-    onOpenElsewhere: () -> Unit,
-    onReport: () -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.action_more))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val item: @Composable (Int, () -> Unit) -> Unit = { label, action ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        open = false
-                        action()
-                    },
-                )
-            }
-            item(R.string.action_rotate, onRotate)
-            item(if (night) R.string.action_night_off else R.string.action_night_on, onNight)
-            item(R.string.action_share, onShare)
-            item(R.string.action_open_elsewhere, onOpenElsewhere)
-            item(R.string.action_report, onReport)
-        }
+private fun FollowReading(player: ReadAloud, host: PdfViewHost, shownPage: Int) {
+    val reading by player.state.collectAsStateWithLifecycle()
+    val page = (reading as? ReadAloudState.Active)?.page
+    LaunchedEffect(page) {
+        if (page != null && page != shownPage) host.pdfView.scrollToPage(page)
     }
 }
 
@@ -277,7 +266,7 @@ private fun BottomControls(
     onFit: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(Spacing.l),
+        modifier = Modifier.fillMaxWidth().padding(Spacing.l),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

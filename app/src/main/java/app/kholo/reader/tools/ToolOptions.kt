@@ -63,6 +63,10 @@ internal fun ToolOptions(viewModel: ToolsViewModel, state: ToolUiState, onPick: 
         ToolKind.Lock -> PasswordOption(R.string.tool_lock) { run(LockRunner(it)) }
         ToolKind.Unlock -> PasswordOption(R.string.tool_unlock) { run(UnlockRunner(it)) }
         ToolKind.Watermark -> WatermarkOptions(viewModel)
+        ToolKind.RemoveWatermark -> ToolPanel(R.string.tool_remove_watermark, { run(RemoveWatermarkRunner) }) {
+            OptionNote(R.string.unmark_note)
+        }
+        ToolKind.Repair -> ToolPanel(R.string.tool_repair, { run(RepairRunner) }) { OptionNote(R.string.repair_note) }
         ToolKind.PageNumbers -> PageNumberOptions(viewModel)
         ToolKind.CleanScan -> CleanScanOptions(viewModel)
         ToolKind.Text -> ToolPanel(R.string.tool_text, { run(TextRunner) })
@@ -71,6 +75,10 @@ internal fun ToolOptions(viewModel: ToolsViewModel, state: ToolUiState, onPick: 
         ToolKind.TextToPdf -> ToolPanel(R.string.tool_make_pdf, { run(TextToPdfRunner) })
         ToolKind.PdfToImages -> ToolPanel(R.string.tool_pdf_to_jpg, { run(PdfToImagesRunner) })
         ToolKind.ShrinkPhoto -> ExamPhotoOptions(viewModel)
+        ToolKind.UnlockWord -> PasswordOption(R.string.tool_unlock_word) { run(UnlockWordRunner(it)) }
+        ToolKind.ScanToWord, ToolKind.CompressWord, ToolKind.MergeWord, ToolKind.WordToImages,
+        ToolKind.ReplaceWord, ToolKind.CleanWord,
+        -> WordToolOptions(viewModel, state, more)
     }
 }
 

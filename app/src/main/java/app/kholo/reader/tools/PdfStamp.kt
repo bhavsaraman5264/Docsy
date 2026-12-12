@@ -93,9 +93,12 @@ internal fun PDDocument.addWatermark(text: String, progress: ToolProgress) {
         bitmap.recycle()
     }
     val count = numberOfPages
+    val mark = watermarkMark()
     pages.forEachIndexed { index, page ->
         progress(index, count)
         drawOn(page) { stream, visible ->
+            // PDF ka watermark nishaan: dekho [removeWatermarks].
+            stream.beginMarkedContent(ARTIFACT, mark)
             val diagonal = hypot(visible.width, visible.height)
             var width = diagonal * MARK_LENGTH
             var height = width * image.height / image.width
@@ -107,6 +110,7 @@ internal fun PDDocument.addWatermark(text: String, progress: ToolProgress) {
             stream.transform(Matrix.getTranslateInstance(visible.width / 2, visible.height / 2))
             stream.transform(Matrix.getRotateInstance(atan2(visible.height, visible.width).toDouble(), 0f, 0f))
             stream.drawImage(image, -width / 2, -height / 2, width, height)
+            stream.endMarkedContent()
         }
     }
 }

@@ -1,12 +1,10 @@
 package app.kholo.reader
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.kholo.reader.core.AppContainer
+import app.kholo.reader.core.shareUri
 import app.kholo.reader.home.HomeScreen
 import app.kholo.reader.home.HomeViewModel
 import app.kholo.reader.report.ReportScreen
@@ -149,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                     viewModel = homeViewModel,
                                     onPickFile = { picker.launch(OPEN_TYPES) },
                                     onOpen = { open(Uri.parse(it.uri)) },
-                                    onShare = { share(Uri.parse(it.uri)) },
+                                    onShare = { shareUri(Uri.parse(it.uri)) },
                                     onSettings = { route = ROUTE_SETTINGS },
                                     onReport = {
                                         category = "feedback"
@@ -206,24 +205,6 @@ class MainActivity : ComponentActivity() {
      */
     private fun open(uri: Uri) {
         startActivity(Intent(Intent.ACTION_VIEW, uri, this, ViewerActivity::class.java))
-    }
-
-    private fun share(uri: Uri) {
-        val send = Intent(Intent.ACTION_SEND)
-            .setType(contentResolver.getType(uri) ?: "*/*")
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        launch(Intent.createChooser(send, null))
-    }
-
-    private fun launch(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.error_no_app, Toast.LENGTH_SHORT).show()
-        } catch (_: SecurityException) {
-            Toast.makeText(this, R.string.error_file_gone, Toast.LENGTH_SHORT).show()
-        }
     }
 
     companion object {

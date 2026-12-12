@@ -30,6 +30,8 @@
     <string name="tab_favorites">Favorites</string>
     <string name="intro_tagline">Every file, just a tap away</string>
     <string name="intro_private">Private · Works without internet</string>
+    <!-- Iske baad Code-oz ka nishan (CodeOzMark) aata hai. Hindi me bhi English: wahan yeh naam ke baad aata, ulta lagta. -->
+    <string name="powered_by" translatable="false">Powered by</string>
     <string name="home_empty_title">Nothing here yet</string>
     <string name="home_empty_hint">Files you open will show up here</string>
     <string name="favorites_empty">No favorites yet</string>
@@ -56,6 +58,8 @@
     <string name="language_english" translatable="false">English</string>
     <string name="language_hindi" translatable="false">हिन्दी</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="about_made_by">Made by Aman Bhavsar</string>
+    <string name="about_college">IIIT Ranchi · 2025</string>
     <string name="report_note">What happened? (optional)</string>
     <string name="report_zoom">Zoom</string>
     <string name="report_open">File won\'t open</string>
@@ -180,6 +184,7 @@
     <string name="compress_missed">Couldn\'t reach that size. This is the smallest it got.</string>
     <string name="compress_no_images">This PDF has no photos to shrink, so the size barely changes.</string>
     <string name="action_save">Save</string>
+    <string name="action_save_copy">Save a copy</string>
     <string name="action_remove">Remove</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
@@ -203,10 +208,17 @@
     <string name="unlock_not_locked">This PDF had no password, so nothing was removed.</string>
     <string name="tool_watermark">Watermark</string>
     <string name="tool_watermark_hint">Write text across every page, like "Only for KYC"</string>
+    <string name="tool_remove_watermark">Remove watermark</string>
+    <string name="tool_remove_watermark_hint">Remove a watermark saved as its own layer in the PDF</string>
+    <string name="unmark_note">Works on watermarks added by PDF apps, including Docvue. A watermark printed into a scanned photo can\'t be removed. Use it only on your own documents.</string>
+    <string name="unmark_none_found">No removable watermark was found. If it is part of a scanned photo, it can\'t be removed.</string>
+    <string name="tool_repair">Repair PDF</string>
+    <string name="tool_repair_hint">Fix a PDF that won\'t open or is half downloaded</string>
+    <string name="repair_note">Rebuilds the PDF so it opens again. A file that is badly damaged may still not open.</string>
     <string name="tool_page_numbers">Page numbers</string>
     <string name="tool_page_numbers_hint">Number every page at the bottom</string>
     <string name="tool_clean_scan">Clean scan</string>
-    <string name="tool_clean_scan_hint">Remove fingers, shadows, edges and dots from a scanned PDF</string>
+    <string name="tool_clean_scan_hint">Sharpen a scanned PDF and remove fingers, shadows, edges and dots</string>
     <string name="clean_what">What to clean</string>
     <string name="clean_crop">Cut to the paper</string>
     <string name="clean_edges">Fingers and edges</string>
@@ -273,4 +285,71 @@
     <string name="preset_neet_sign">NEET signature</string>
     <string name="compress_10">Under 10 KB</string>
     <string name="compress_20">Under 20 KB</string>
+
+    <!-- Read Aloud -->
+    <string name="read_aloud">Read aloud</string>
+    <string name="read_aloud_notification">Docvue is reading aloud</string>
+    <string name="read_aloud_play">Play</string>
+    <string name="read_aloud_pause">Pause</string>
+    <string name="read_aloud_stop">Stop</string>
+    <string name="read_aloud_ask">How do you want to listen?</string>
+    <string name="read_aloud_app_open">Only while the app is open</string>
+    <string name="read_aloud_app_open_detail">Stops when you lock the phone or open another app.</string>
+    <string name="read_aloud_background">Keep reading when the phone is locked</string>
+    <string name="read_aloud_background_detail">Keeps reading in the background. Pause or stop it from the notification.</string>
+    <string name="read_aloud_change_later">You can change this later in Settings.</string>
+    <string name="read_aloud_loading">Getting the page ready…</string>
+    <string name="read_aloud_playing">Reading aloud</string>
+    <string name="read_aloud_paused">Paused</string>
+    <string name="read_aloud_no_engine">Your phone has no text-to-speech voice.</string>
+    <string name="read_aloud_no_hindi">The Hindi voice isn\'t on your phone yet.</string>
+    <string name="read_aloud_no_text">No text found to read in this file.</string>
+    <string name="read_aloud_get_voice">Get voice</string>
+    <string name="summary">Summary</string>
+    <string name="summary_working">Reading the document…</string>
+    <string name="summary_downloading">Getting the phone\'s AI ready. Only the first time, needs internet…</string>
+    <string name="summary_note">Made by AI on your phone. The file never leaves your phone. AI can be wrong, so check important details in the file.</string>
+    <string name="summary_no_text">This file has too little text to summarize.</string>
+    <string name="summary_english_only">Summary works only for English documents for now.</string>
+    <string name="summary_failed">Couldn\'t make a summary. Check the internet for the first-time setup and try again.</string>
+    <!-- Word tools -->
+    <string name="tools_group_word">Word tools</string>
+    <string name="tool_scan_to_word">Photo to Word</string>
+    <string name="tool_scan_to_word_hint">Turn a photo of a page into text you can edit</string>
+    <string name="tool_compress_word">Compress Word</string>
+    <string name="tool_compress_word_hint">Make a Word file smaller for portals and email</string>
+    <string name="tool_merge_word">Merge Word</string>
+    <string name="tool_merge_word_hint">Join Word files into one</string>
+    <string name="tool_word_to_jpg">Word to JPG</string>
+    <string name="tool_word_to_jpg_hint">Each page as a photo for WhatsApp</string>
+    <string name="tool_replace_word">Find and replace</string>
+    <string name="tool_replace_word_hint">Change a word everywhere at once</string>
+    <string name="tool_unlock_word">Remove Word password</string>
+    <string name="tool_unlock_word_hint">You need to know the password</string>
+    <string name="tool_clean_word">Remove author details</string>
+    <string name="tool_clean_word_hint">Hide your name before you share</string>
+    <string name="tool_make_word">Make Word file</string>
+    <string name="scan_word_note">Each photo becomes a page. Text works best with a clear, well-lit photo of printed text.</string>
+    <string name="scan_word_check">Text was read from the photos. Check names and numbers once, the reading can make mistakes.</string>
+    <string name="scan_word_none">No text found in these photos. Try a clearer photo in good light.</string>
+    <string name="word_reader_not_ready">The text reader is not ready yet. It downloads once when the phone is online. Please try again in a minute.</string>
+    <string name="compress_word_note">Photos inside the file are made smaller. Text, tables and layout stay the same.</string>
+    <string name="word_already_small">This file can\'t get smaller. Its photos are already small.</string>
+    <string name="merge_word_note">Files join in this order, each from a new page. The first file\'s header, footer and page size are used. Footnotes and comments of the other files are left out.</string>
+    <string name="merge_word_need_two">Add at least 2 Word files to merge.</string>
+    <string name="word_no_password">This file has no password, so it was left as it is.</string>
+    <string name="clean_word_note">Removes the author, last editor, company, editing time and the names on comments and tracked changes. The text stays the same.</string>
+    <string name="word_clean_done">Author details removed. You can share this copy.</string>
+    <string name="replace_find">Find</string>
+    <string name="replace_with">Replace with</string>
+    <string name="replace_note">Capital and small letters must match. Leave “Replace with” empty to delete the word.</string>
+    <string name="replace_none">This word was not found, so nothing changed.</string>
+    <string name="replace_done">Changed in %1$d places.</string>
+    <string name="error_needs_docx">This tool works with .docx files. For an old .doc file, use Word to PDF.</string>
+    <string name="word_count">Word count</string>
+    <string name="word_count_words">Words</string>
+    <string name="word_count_characters">Characters</string>
+    <string name="word_count_no_spaces">Characters without spaces</string>
+    <string name="word_count_paragraphs">Paragraphs</string>
+    <string name="word_count_pages">Pages (about)</string>
 </resources>

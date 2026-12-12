@@ -22,6 +22,8 @@ import app.kholo.reader.report.CrashRecorder
 import app.kholo.reader.report.ExitReasons
 import app.kholo.reader.report.ReportSender
 import app.kholo.reader.settings.SettingsRepository
+import app.kholo.reader.speech.ReadAloud
+import app.kholo.reader.summary.DocSummarizer
 import app.kholo.reader.tools.PdfTools
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +51,12 @@ class AppContainer(
     val pdfOpener = PdfOpener(context)
     val bugReports = BugReportBuilder(context, logBuffer)
 
+    /** Document bolkar sunana. Ek hi, taaki notification aur screen ek cheez dekhen. TTS pehli baar sunne par judta. */
+    val readAloud = ReadAloud(context)
+
+    /** Phone ke AI se saar. Ek hi, taaki "is phone par chalega?" ek baar hi poochha jaye. */
+    val summarizer = DocSummarizer(appContext)
+
     /** Pichhli baar app atki ya memory se band hui: Android se puchh kar crash wali report me. */
     val exitReasons = ExitReasons(context, crashRecorder)
 
@@ -69,7 +77,10 @@ class AppContainer(
         appScope,
     )
 
-    /** Play par naya version: user se poochna aur app band hone par install. Play tabhi chhua jata hai jab Home khule. */
+    /**
+     * Play par naya version: user se poochna aur app band hone par install. Play tabhi chhua jata hai jab Home
+     * khule.
+     */
     val appUpdater = AppUpdater(appContext)
 
     /**

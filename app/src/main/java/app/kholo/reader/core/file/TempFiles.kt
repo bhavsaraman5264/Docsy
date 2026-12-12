@@ -87,6 +87,9 @@ fun Throwable.toAppError(): AppError = when (this) {
     is TempFiles.OutOfSpace -> AppError.NoSpace
     is SafeZip.TooBig -> AppError.TooLarge
     is app.kholo.reader.office.UnsupportedOffice -> AppError.Unsupported
+    is app.kholo.reader.word.NotDocx -> AppError.NeedsDocx
+    is app.kholo.reader.word.WrongWordPassword -> AppError.WrongPassword
+    is app.kholo.reader.word.OldWordPassword -> AppError.OfficePassword
     is SecurityException -> AppError.NeedsAccess
     is java.io.FileNotFoundException -> if (isDiskFull()) AppError.NoSpace else AppError.FileGone
     is IOException -> if (isDiskFull()) AppError.NoSpace else AppError.Corrupt

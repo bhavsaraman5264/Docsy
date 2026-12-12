@@ -59,6 +59,11 @@ sealed interface AppError {
         override val messageRes = R.string.error_empty
     }
 
+    /** Word tool ko purani .doc mili; yeh tools sirf .docx samajhte hain. */
+    data object NeedsDocx : AppError {
+        override val messageRes = R.string.error_needs_docx
+    }
+
     data object Unsupported : AppError {
         override val messageRes = R.string.error_unsupported
     }

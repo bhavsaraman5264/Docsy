@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon dabaye rakhne par: wahi kaam jo widget me hain. MainActivity EXTRA_QUICK padhta hai. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/shortcut_open"
+        android:shortcutId="open"
+        android:shortcutShortLabel="@string/action_open_file">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.kholo.reader.MainActivity"
+            android:targetPackage="app.docvue.reader">
+            <extra
+                android:name="quick"
+                android:value="open" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_scan"
+        android:shortcutId="scan"
+        android:shortcutShortLabel="@string/tool_scan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.kholo.reader.MainActivity"
+            android:targetPackage="app.docvue.reader">
+            <extra
+                android:name="quick"
+                android:value="Scan" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_compress"
+        android:shortcutId="compress"
+        android:shortcutShortLabel="@string/tool_compress">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.kholo.reader.MainActivity"
+            android:targetPackage="app.docvue.reader">
+            <extra
+                android:name="quick"
+                android:value="Compress" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_merge"
+        android:shortcutId="merge"
+        android:shortcutShortLabel="@string/tool_merge">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.kholo.reader.MainActivity"
+            android:targetPackage="app.docvue.reader">
+            <extra
+                android:name="quick"
+                android:value="Merge" />
+        </intent>
+    </shortcut>
+</shortcuts>

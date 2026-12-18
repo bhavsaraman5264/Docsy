@@ -73,7 +73,7 @@ internal class VisiblePage(page: PDPage) {
 }
 
 /** Page ke purane content ke upar likhta hai. Purana content apni jagah rehta hai, kuch nahi mitta. */
-private inline fun PDDocument.drawOn(page: PDPage, block: (PDPageContentStream, VisiblePage) -> Unit) {
+internal inline fun PDDocument.drawOn(page: PDPage, block: (PDPageContentStream, VisiblePage) -> Unit) {
     val visible = VisiblePage(page)
     PDPageContentStream(this, page, PDPageContentStream.AppendMode.APPEND, true, true).use { stream ->
         stream.transform(visible.matrix)

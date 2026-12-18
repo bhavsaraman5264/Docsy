@@ -14,6 +14,7 @@ import java.util.zip.ZipInputStream
 
 private const val HEAD_BYTES = 1100
 private const val MAX_SNIFF_ENTRIES = 50
+private const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
 data class FileInfo(val name: String?, val size: Long?, val mime: String?, val head: ByteArray) {
     override fun equals(other: Any?): Boolean = other is FileInfo && name == other.name && size == other.size
@@ -83,17 +84,26 @@ class UriReader(context: Context) {
 
     /** File picker se mili access app restart ke baad bhi rahe, taaki recent list se file khul sake. */
     fun keepAccess(uri: Uri): Boolean = try {
-        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // Picker likhne ki ijazat bhi de to woh bhi rakho, taaki Recent se rename aur delete ho sake.
+        resolver.takePersistableUriPermission(uri, READ_WRITE)
         true
     } catch (_: SecurityException) {
-        false
+        try {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     fun hasKeptAccess(uri: Uri): Boolean = resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
 
     fun releaseAccess(uri: Uri) {
         try {
-            resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val held = resolver.persistedUriPermissions.firstOrNull { it.uri == uri } ?: return
+            val flags = (if (held.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                (if (held.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+            resolver.releasePersistableUriPermission(uri, flags)
         } catch (_: SecurityException) {
             // Access tha hi nahi, kuch karna nahi.
         }

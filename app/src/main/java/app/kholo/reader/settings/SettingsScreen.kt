@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kholo.reader.BuildConfig
 import app.kholo.reader.R
+import app.kholo.reader.core.lock.AppLock
+import app.kholo.reader.core.toast
 import app.kholo.reader.core.usage.UsageCounter
 import app.kholo.reader.ui.components.AppTopBar
 import app.kholo.reader.ui.components.CodeOzMark
@@ -52,12 +54,14 @@ private val ROW_HEIGHT = 56.dp
 fun SettingsScreen(
     settings: SettingsRepository,
     usage: UsageCounter,
+    lock: AppLock,
     onBack: () -> Unit,
     onFeedback: (String) -> Unit,
 ) {
     val theme by settings.theme.collectAsStateWithLifecycle(initialValue = ThemeMode.Light)
     val sharing by usage.sharing.collectAsStateWithLifecycle(initialValue = true)
     val readInBackground by settings.readAloudBackground.collectAsStateWithLifecycle(initialValue = null)
+    val locked by lock.enabled.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -91,6 +95,15 @@ fun SettingsScreen(
                 detail = stringResource(R.string.read_aloud_background_detail),
                 checked = readInBackground == true,
                 onChange = { scope.launch { settings.setReadAloudBackground(it) } },
+            )
+            SwitchRow(
+                title = stringResource(R.string.lock_setting),
+                detail = stringResource(R.string.lock_setting_detail),
+                checked = locked,
+                onChange = { on ->
+                    // Phone par screen lock na ho to chalu karne par user app se bahar atak jata.
+                    if (on && !lock.canLock) context.toast(R.string.lock_needs_screen_lock) else lock.setEnabled(on)
+                },
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(

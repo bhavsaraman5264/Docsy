@@ -31,17 +31,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.kholo.reader.core.AppContainer
+import app.kholo.reader.core.lock.LockedAppTheme
 import app.kholo.reader.core.shareUri
 import app.kholo.reader.home.HomeScreen
 import app.kholo.reader.home.HomeViewModel
+import app.kholo.reader.open.IntentParser
 import app.kholo.reader.report.ReportScreen
 import app.kholo.reader.settings.LanguageStore
 import app.kholo.reader.settings.SettingsScreen
+import app.kholo.reader.tools.ToolKind
 import app.kholo.reader.tools.ToolsActivity
 import app.kholo.reader.ui.adaptive.preferHighRefreshRate
 import app.kholo.reader.ui.components.IntroPage
 import app.kholo.reader.ui.components.SwipeBack
-import app.kholo.reader.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 
 private const val PDF_WARMUP_DELAY_MS = 500L
@@ -86,18 +88,22 @@ class MainActivity : ComponentActivity() {
         // PDF engine alag process me chalta hai. Screen dikhne ke baad warm karo, taaki app ka start dhima na ho.
         window.decorView.postDelayed(container::warmPdfEngine, PDF_WARMUP_DELAY_MS)
         val startCategory = intent.getStringExtra(EXTRA_REPORT_CATEGORY)
+        // Widget ya app shortcut se: seedha tool, ya file chunne wala picker (neeche, picker banne ke baad).
+        val quick = if (savedInstanceState == null) intent.getStringExtra(EXTRA_QUICK) else null
+        ToolKind.entries.find { it.name == quick }?.let { startActivity(ToolsActivity.intent(this, it)) }
         // Naya version Play par ho to poochna. Intro ke baad, aur sirf app khulne par, rotate par nahi.
         if (savedInstanceState == null && startCategory == null) {
             window.decorView.postDelayed({ container.appUpdater.check(this) }, UPDATE_CHECK_DELAY_MS)
         }
         setContent {
-            AppTheme(container.settings) {
+            LockedAppTheme(container) {
                 val firstRoute = if (startCategory != null) ROUTE_REPORT else ROUTE_HOME
                 var route by rememberSaveable { mutableStateOf(firstRoute) }
                 var category by rememberSaveable { mutableStateOf(startCategory ?: "other") }
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                     uri?.let(::openPicked)
                 }
+                LaunchedEffect(Unit) { if (quick == QUICK_OPEN) picker.launch(OPEN_TYPES) }
                 // Feedback Settings se khule to wapas Settings par, Home se khule to Home par.
                 var reportBack by rememberSaveable { mutableStateOf(ROUTE_HOME) }
                 val back: () -> Unit = {
@@ -125,6 +131,7 @@ class MainActivity : ComponentActivity() {
                                 SettingsScreen(
                                     settings = container.settings,
                                     usage = container.usage,
+                                    lock = container.appLock,
                                     onBack = { route = ROUTE_HOME },
                                     onFeedback = {
                                         category = it
@@ -204,11 +211,18 @@ class MainActivity : ComponentActivity() {
      * WhatsApp URI yahin crash karta tha. Ab viewer khud saaf message dikhata hai.
      */
     private fun open(uri: Uri) {
-        startActivity(Intent(Intent.ACTION_VIEW, uri, this, ViewerActivity::class.java))
+        startActivity(IntentParser.internalView(this, uri))
     }
 
     companion object {
+        /** Widget aur shortcut: [ToolKind] ka naam, ya [QUICK_OPEN]. Shortcuts XML me bhi yahi naam hai. */
+        const val EXTRA_QUICK = "quick"
+        const val QUICK_OPEN = "open"
+
         fun reportIntent(context: Context, category: String): Intent =
             Intent(context, MainActivity::class.java).putExtra(EXTRA_REPORT_CATEGORY, category)
+
+        fun quickIntent(context: Context, quick: String): Intent =
+            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(EXTRA_QUICK, quick)
     }
 }

@@ -4,4 +4,11 @@
     <color name="icon_background">#3E2A20</color>
     <color name="icon_foreground">#FFFFFF</color>
     <color name="launch_background">#6F4E37</color>
+    <!-- Home screen widget aur shortcut icons. -->
+    <color name="widget_background">#F5EDE3</color>
+    <color name="widget_button">#FFF8F0</color>
+    <color name="widget_icon">#6F4E37</color>
+    <color name="widget_text">#3B2A20</color>
+    <!-- Shortcut icon kaale hain, isliye raat me bhi halki zameen. -->
+    <color name="shortcut_background">#FFF8F0</color>
 </resources>

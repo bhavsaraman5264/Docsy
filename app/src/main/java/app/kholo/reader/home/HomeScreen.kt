@@ -33,8 +33,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -132,6 +131,8 @@ private val TAB_TAP_ANIMATION = tween<Float>(durationMillis = 280, easing = Fast
 
 private const val JUST_NOW_MS = 60_000L
 private const val FILE_ROW = "file"
+private const val SORT_ROW = "sort"
+private const val FOLDER_ROW = "folders"
 
 @Composable
 fun HomeScreen(
@@ -145,6 +146,7 @@ fun HomeScreen(
     onCrashReport: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val toolUses by viewModel.toolUses.collectAsStateWithLifecycle()
     val window = rememberWindowInfo()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -232,8 +234,15 @@ fun HomeScreen(
                     // Har tab apni alag layer par: swipe me page sirf khiskta hai, dobara draw nahi hota.
                     Box(Modifier.fillMaxSize().graphicsLayer {}) {
                         when (val shown = HomeTab.entries[page]) {
-                            HomeTab.Tools -> ToolGrid(onTool)
-                            HomeTab.Recent -> FilePage(shown, state.recents, recentList, onPickFile) {
+                            HomeTab.Tools -> ToolGrid(onTool, toolUses)
+                            HomeTab.Recent -> FilePage(
+                                tab = shown,
+                                files = state.recents,
+                                listState = recentList,
+                                onPickFile = onPickFile,
+                                sortable = true,
+                                folders = state.folders,
+                            ) {
                                 RecentRow(it, onOpen, onShare, viewModel)
                             }
                             HomeTab.Favorites -> FilePage(shown, state.favorites, favoriteList, onPickFile) {
@@ -272,8 +281,17 @@ private fun FilePage(
     files: List<RecentFile>,
     listState: LazyListState,
     onPickFile: () -> Unit,
+    sortable: Boolean = false,
+    folders: List<String> = emptyList(),
     row: @Composable (RecentFile) -> Unit,
 ) {
+    var sort by rememberSaveable { mutableStateOf(FileSort.Newest) }
+    // Folder khaali hote hi (aakhri file bahar) "Sabhi" par laut aate hain.
+    var savedFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val folder = savedFolder?.takeIf { it in folders }
+    val shown = remember(files, sort, folder) {
+        sortedFiles(if (folder == null) files else files.filter { it.folder == folder }, sort)
+    }
     if (files.isEmpty()) {
         EmptyHome(tab, onPickFile)
     } else {
@@ -282,7 +300,11 @@ private fun FilePage(
             state = listState,
             contentPadding = PaddingValues(bottom = LIST_BOTTOM_PADDING),
         ) {
-            items(files, key = { it.uri }, contentType = { FILE_ROW }) { row(it) }
+            if (sortable) item(key = SORT_ROW, contentType = SORT_ROW) { SortRow(sort) { sort = it } }
+            if (folders.isNotEmpty()) {
+                item(key = FOLDER_ROW, contentType = FOLDER_ROW) { FolderChips(folders, folder) { savedFolder = it } }
+            }
+            items(shown, key = { it.uri }, contentType = { FILE_ROW }) { row(it) }
         }
     }
 }
@@ -422,28 +444,7 @@ private fun RecentRow(
                 },
             )
         }
-        var open by remember { mutableStateOf(false) }
-        Box {
-            IconButton(onClick = { open = true }) {
-                Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.action_more))
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_share)) },
-                    onClick = {
-                        open = false
-                        onShare(file)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_remove_recent)) },
-                    onClick = {
-                        open = false
-                        viewModel.remove(file)
-                    },
-                )
-            }
-        }
+        RecentFileMenu(file, onShare, viewModel)
     }
 }
 

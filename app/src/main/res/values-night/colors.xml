@@ -2,4 +2,8 @@
 <resources>
     <color name="window_background">#17100C</color>
     <color name="launch_background">#4A3226</color>
+    <color name="widget_background">#1F1611</color>
+    <color name="widget_button">#2B1F18</color>
+    <color name="widget_icon">#D7B899</color>
+    <color name="widget_text">#F2E6D9</color>
 </resources>

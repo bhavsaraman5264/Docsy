@@ -22,6 +22,8 @@ data class RecentFile(
     val favoritedAt: Long = 0L,
     /** Is URI ki access app restart ke baad bhi rahegi. WhatsApp ke URI temporary hote hain. */
     val keepsAccess: Boolean = false,
+    /** User ka banaya folder, sirf is app ke andar. Khaali matlab kisi folder me nahi. */
+    val folder: String = "",
 ) {
     val identity: String get() = fileIdentity(uri, name, size)
 }
@@ -39,10 +41,11 @@ private fun RecentFile.mergeOlder(older: RecentFile): RecentFile {
         keepsAccess = keepsAccess || older.keepsAccess,
         favorite = favorite || older.favorite,
         favoritedAt = maxOf(favoritedAt, older.favoritedAt),
+        folder = folder.ifEmpty { older.folder },
     )
 }
 
-/** Har file ek hi baar, nayi kholi hui sabse upar. Favorite ka nishaan kabhi nahi khota. */
+/** Har file ek hi baar, nayi kholi hui sabse upar. Favorite ka nishaan aur folder kabhi nahi khote. */
 fun List<RecentFile>.deduped(): List<RecentFile> = sortedByDescending { it.openedAt }
     .groupBy { it.identity }
     .values
@@ -50,9 +53,16 @@ fun List<RecentFile>.deduped(): List<RecentFile> = sortedByDescending { it.opene
 
 fun List<RecentFile>.upsert(file: RecentFile): List<RecentFile> {
     val unique = (this + file).deduped()
-    val kept = unique.filter { it.favorite } + unique.filterNot { it.favorite }.take(MAX_RECENTS)
+    // Favorite ya folder wali file user ne khud sambhali hai, woh 100 ki ginti me nahi hatti.
+    val kept = unique.filter { it.isKept } + unique.filterNot { it.isKept }.take(MAX_RECENTS)
     return kept.sortedByDescending { it.openedAt }
 }
+
+private val RecentFile.isKept: Boolean get() = favorite || folder.isNotEmpty()
+
+/** Recent ke saare folder, naam ke kram me. */
+fun List<RecentFile>.folders(): List<String> =
+    mapNotNull { it.folder.ifEmpty { null } }.distinct().sortedBy { it.lowercase() }
 
 fun List<RecentFile>.toggleFavorite(uri: String, now: Long): List<RecentFile> = map { file ->
     if (file.uri == uri) file.starred(!file.favorite, now) else file
@@ -80,7 +90,8 @@ internal fun List<RecentFile>.toJson(): String = JSONArray().also { array ->
                 .put("openedAt", file.openedAt)
                 .put("favorite", file.favorite)
                 .put("favoritedAt", file.favoritedAt)
-                .put("keepsAccess", file.keepsAccess),
+                .put("keepsAccess", file.keepsAccess)
+                .put("folder", file.folder),
         )
     }
 }.toString()
@@ -110,6 +121,7 @@ private fun parseRecents(json: String): List<RecentFile> {
             favorite = favorite,
             favoritedAt = item.optLong("favoritedAt", if (favorite) openedAt else 0L),
             keepsAccess = item.optBoolean("keepsAccess", false),
+            folder = item.optString("folder", ""),
         )
     }.filterNot { isToolResult(it.uri) }.deduped()
 }

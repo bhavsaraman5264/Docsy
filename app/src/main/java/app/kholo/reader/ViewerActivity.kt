@@ -15,6 +15,7 @@ import app.kholo.reader.core.ANY_MIME
 import app.kholo.reader.core.file.CreateDocumentAny
 import app.kholo.reader.core.file.UNKNOWN_MIME
 import app.kholo.reader.core.file.writeTo
+import app.kholo.reader.core.lock.LockedAppTheme
 import app.kholo.reader.core.shareUri
 import app.kholo.reader.core.startSafely
 import app.kholo.reader.core.toast
@@ -23,7 +24,6 @@ import app.kholo.reader.settings.LanguageStore
 import app.kholo.reader.tools.ToolKind
 import app.kholo.reader.tools.ToolsActivity
 import app.kholo.reader.ui.adaptive.preferHighRefreshRate
-import app.kholo.reader.ui.theme.AppTheme
 import app.kholo.reader.viewer.ViewerHost
 import app.kholo.reader.viewer.ViewerRoute
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +50,7 @@ class ViewerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val request = IntentParser.parse(intent)
+        val request = IntentParser.parse(intent, this)
         if (request == null) {
             finish()
             return
@@ -70,7 +70,7 @@ class ViewerActivity : ComponentActivity() {
             onReport = ::report,
         )
         setContent {
-            AppTheme(container.settings) {
+            LockedAppTheme(container) {
                 ViewerRoute(uri = request.uri, container = container, host = host)
             }
         }
@@ -108,7 +108,7 @@ class ViewerActivity : ComponentActivity() {
     /** Nayi chuni file ki permission hamesha ke liye rakhte hain, aur Recent ki wahi entry naya link le leti hai. */
     private fun reopen(uri: Uri) {
         (application as KholoApp).container.uriReader.keepAccess(uri)
-        startActivity(Intent(Intent.ACTION_VIEW, uri, this, ViewerActivity::class.java))
+        startActivity(IntentParser.internalView(this, uri))
         finish()
     }
 

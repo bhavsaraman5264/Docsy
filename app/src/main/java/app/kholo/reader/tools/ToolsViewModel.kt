@@ -45,6 +45,14 @@ private const val POINTS_PER_INCH = 72
 private const val PERCENT = 100
 private const val MAX_BITMAP_SIDE = 4096
 
+/** Gallery ki photo page par lagne se pehle itni chhoti hoti hai. */
+private const val MARK_PHOTO_SIDE = 1200
+
+/** Chhote ank bhi padhe jayen, isliye Aadhaar dhoondhne me page saaf aur bada. */
+private const val AADHAAR_DPI = 200
+private const val AADHAAR_OCR_SIDE = 2048
+private const val SIGNATURE_FILE = "signature.png"
+
 /** Review me kone kheenchne ke liye page itna saaf kaafi hai. */
 private const val EDIT_DPI = 110
 
@@ -67,6 +75,9 @@ data class ToolResult(
             PDF_MIME -> "PDF"
             DOCX_MIME -> "DOC"
             TEXT_MIME -> "TXT"
+            XLSX_MIME -> "XLS"
+            PPTX_MIME -> "PPT"
+            PNG_MIME -> "PNG"
             else -> "JPG"
         }
 }
@@ -89,8 +100,10 @@ private const val MAX_NAME_CHARS = 80
 
 /** Result ka naam file system ke liye surakshit banata hai, Hindi akshar bachte hain. */
 internal fun safeFileBase(name: String?): String =
-    name.orEmpty().substringBeforeLast('.').replace(UNSAFE_NAME, "_").take(MAX_NAME_CHARS).trim('.', ' ')
-        .ifEmpty { "kholo" }
+    cleanNamePart(name.orEmpty().substringBeforeLast('.')).ifEmpty { "kholo" }
+
+/** Naam ka hissa (extension ke bina) surakshit akshar me. Khali bhi ho sakta hai. */
+internal fun cleanNamePart(text: String): String = text.replace(UNSAFE_NAME, "_").take(MAX_NAME_CHARS).trim('.', ' ')
 
 class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : ViewModel() {
     private val _state = MutableStateFlow(ToolUiState())
@@ -100,6 +113,16 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
     private val _draft = MutableStateFlow<CleanDraft?>(null)
     internal val draft: StateFlow<CleanDraft?> = _draft.asStateFlow()
     private val tools = container.pdfTools
+
+    /** Sign, text aur dabbe wale tools ke nishaan. */
+    internal val marks = PageMarks()
+
+    /** Form bharne wale tool ke dabbe aur jawab. */
+    internal val form = FormDraft()
+    private val signatures = SignatureStore(File(container.appContext.filesDir, SIGNATURE_FILE))
+
+    /** QR tool ke mile hue code. */
+    internal val qr = QrCodes()
     private val temp = container.tempFiles
 
     /** Pipeline ke threads bhi isme likhte hain. */
@@ -135,7 +158,8 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
 
     init {
         container.appContext.registerComponentCallbacks(trimmer)
-        if (kind != ToolKind.ShrinkPhoto) {
+        // Photo wale tools me PDFBox ka kaam hi nahi, use load karna bekaar.
+        if (kind != ToolKind.ShrinkPhoto && kind != ToolKind.ImageTools && kind != ToolKind.QrScan) {
             viewModelScope.launch(container.dispatchers.io) {
                 try {
                     tools.warmUp()
@@ -171,8 +195,11 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
             sourceFile = file
         }
         _state.update { it.copy(pageCount = 0, pageOrder = emptyList(), pageTurns = emptyMap(), selectedPage = null) }
+        marks.clear()
+        form.load(null)
         if (!kind.countsPagesFirst) return
         val pages = tools.pageCount(file)
+        if (kind == ToolKind.FillForm) form.load(tools.read(file) { it.formFields() })
         _state.update { it.copy(pageCount = pages, pageOrder = List(pages) { index -> index }, selectedPage = 0) }
     }
 
@@ -255,6 +282,7 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
         }
         AppLog.i(LogTag.OPEN) { "tool=$kind done size=${result.totalSize}" }
         container.usage.count(kind)
+        container.toolUse.record(kind)
         _state.update { it.copy(result = result) }
     }
 
@@ -338,6 +366,7 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
             else -> null
         }
         container.usage.count(kind)
+        container.toolUse.record(kind)
         _state.update { it.copy(result = ToolResult(named, named.name, PDF_MIME, note)) }
     }
 
@@ -345,6 +374,68 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
     internal fun backToReview() = _state.update { it.copy(result = null) }
 
     internal fun discardDraft() = dropDraft()
+
+    /** Gallery ki photo page par. Badi photo chhoti hoti hai, taaki PDF aur memory na phoolen. */
+    internal fun addPhotoMark(uri: Uri) = launchWork {
+        val resolver = container.contentResolver
+        val photo = loadPhoto({ resolver.openInputStream(uri) }, MARK_PHOTO_SIDE) ?: throw FileNotFoundException()
+        // Mohar ya logo ki PNG ka paardarshi hissa paardarshi hi rahe, peeche safed dabba na bane.
+        marks.addPicture(photo, seeThrough = photo.hasAlpha())
+    }
+
+    /** Gallery ki photo me QR ya barcode. Padhne wala abhi download na hua ho to user ko saaf batate hain. */
+    internal fun readQrPhoto(uri: Uri) = launchWork {
+        val codes = readCodes(container.appContext, uri)
+        if (codes == null) qr.status.value = QrStatus.NotReady else foundQr(codes)
+    }
+
+    /** Camera ya photo se mile code. Kuch mila tabhi tool "chala" gina jata hai. */
+    internal fun foundQr(codes: List<String>) {
+        qr.add(codes)
+        if (codes.isEmpty()) return
+        container.usage.count(kind)
+        container.toolUse.record(kind)
+    }
+
+    internal suspend fun savedSignature(): Bitmap? = withContext(container.dispatchers.io) { signatures.load() }
+
+    internal fun useSignature(bitmap: Bitmap, save: Boolean) {
+        marks.addPicture(bitmap, seeThrough = true)
+        if (!save) return
+        viewModelScope.launch(container.dispatchers.io) {
+            try {
+                signatures.save(bitmap)
+            } catch (_: IOException) {
+                // Agli baar dobara banana padega, bas. Is baar ka sign page par lag chuka hai.
+            }
+        }
+    }
+
+    /** Har page padh kar Aadhaar ke pehle 8 ank par kaala dabba. User phir bhi har page dekh kar theek kar sake. */
+    internal fun findAadhaar() = launchWork {
+        val pages = _state.value.pageCount
+        var found = 0
+        var firstPage: Int? = null
+        val notReady = PageOcr(container.appContext).use { ocr ->
+            for (page in 0 until pages) {
+                step(page, pages)
+                val bitmap = pageImage(page, AADHAAR_DPI) ?: continue
+                val words = try {
+                    ocr.words(bitmap, AADHAAR_OCR_SIDE)
+                } finally {
+                    bitmap.recycle()
+                }
+                aadhaarBoxes(words.orEmpty()).forEach { box ->
+                    marks.add(page, box, MarkLook.Black)
+                    found++
+                    if (firstPage == null) firstPage = page
+                }
+            }
+            ocr.notReady
+        }
+        firstPage?.let(marks::showPage)
+        marks.foundAadhaar(if (found == 0 && notReady) READER_NOT_READY else found)
+    }
 
     /** Review ke editor ke liye asli page, kone kheenchne laayak saaf. */
     suspend fun sourcePage(index: Int): Bitmap? = render { pdf ->
@@ -413,7 +504,7 @@ class ToolsViewModel(val kind: ToolKind, private val container: AppContainer) : 
     } catch (_: InvalidPasswordException) {
         if (kind == ToolKind.Unlock) AppError.WrongPassword else AppError.PdfLocked
     } catch (_: WordLocked) {
-        AppError.WordLocked
+        if (kind.input == ToolInputType.Word) AppError.WordLocked else AppError.OfficePassword
     } catch (_: XmlPullParserException) {
         AppError.Corrupt
     } catch (_: PdfRestricted) {

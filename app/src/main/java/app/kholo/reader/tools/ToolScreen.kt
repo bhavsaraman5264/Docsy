@@ -71,6 +71,8 @@ class ToolActions(
     val onSave: (ToolResult) -> Unit,
     val onShare: (ToolResult) -> Unit,
     val onOpen: (ToolResult) -> Unit,
+    /** QR tool me gallery ki photo se code padhna. */
+    val onPickPhoto: () -> Unit = {},
 )
 
 @Composable
@@ -256,8 +258,11 @@ private fun ToolForm(viewModel: ToolsViewModel, state: ToolUiState, actions: Too
             )
         }
         when {
+            kind == ToolKind.QrScan -> QrPanel(viewModel.qr, actions.onPick, actions.onPickPhoto, Modifier.weight(1f))
             state.inputs.isEmpty() -> PickPrompt(kind, actions.onPick, Modifier.weight(1f))
             kind == ToolKind.Organize && state.pageOrder.isNotEmpty() -> PageGrid(viewModel, state, Modifier.weight(1f))
+            kind.editsPage && state.pageCount > 0 -> PageEditor(viewModel, state, Modifier.weight(1f))
+            kind == ToolKind.FillForm && state.pageCount > 0 -> FormFieldList(viewModel, Modifier.weight(1f))
             else -> InputList(viewModel, state, actions.onPick, Modifier.weight(1f))
         }
         if (state.inputs.isNotEmpty()) {

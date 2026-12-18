@@ -44,7 +44,6 @@ internal fun ToolOptions(viewModel: ToolsViewModel, state: ToolUiState, onPick: 
     val run = viewModel::run
     when (kind) {
         ToolKind.Photos -> ToolPanel(R.string.tool_make_pdf, { run(PhotosRunner("photos")) }, more)
-        ToolKind.Scan -> ToolPanel(R.string.tool_make_pdf, { run(PhotosRunner("")) }, more)
         ToolKind.IdCard -> ToolPanel(R.string.tool_make_pdf, { run(IdCardRunner) }, more) {
             OptionNote(if (state.inputs.size < ID_CARD_SIDES) R.string.id_card_add_back else R.string.id_card_ready)
         }
@@ -68,6 +67,8 @@ internal fun ToolOptions(viewModel: ToolsViewModel, state: ToolUiState, onPick: 
         }
         ToolKind.Repair -> ToolPanel(R.string.tool_repair, { run(RepairRunner) }) { OptionNote(R.string.repair_note) }
         ToolKind.PageNumbers -> PageNumberOptions(viewModel)
+        ToolKind.Sign, ToolKind.EditPdf, ToolKind.HideDetails, ToolKind.FillForm, ToolKind.Flatten,
+        -> PageToolOptions(viewModel, onPick)
         ToolKind.CleanScan -> CleanScanOptions(viewModel)
         ToolKind.Text -> ToolPanel(R.string.tool_text, { run(TextRunner) })
         ToolKind.PdfToWord -> ToolPanel(R.string.tool_pdf_to_word, { run(PdfToWordRunner) })
@@ -79,6 +80,21 @@ internal fun ToolOptions(viewModel: ToolsViewModel, state: ToolUiState, onPick: 
         ToolKind.ScanToWord, ToolKind.CompressWord, ToolKind.MergeWord, ToolKind.WordToImages,
         ToolKind.ReplaceWord, ToolKind.CleanWord,
         -> WordToolOptions(viewModel, state, more)
+        ToolKind.Scan, ToolKind.ExcelToPdf, ToolKind.PptToPdf, ToolKind.PdfToExcel, ToolKind.PdfToPpt,
+        ToolKind.PageSize, ToolKind.Compare, ToolKind.ImageTools, ToolKind.QrScan,
+        -> MoreToolOptions(viewModel, state, more)
+    }
+}
+
+/** Page par likhne wale aur form wale tools, alag taaki upar ki lambi list ek nazar me padhi jaye. */
+@Composable
+private fun PageToolOptions(viewModel: ToolsViewModel, onPick: () -> Unit) {
+    when (viewModel.kind) {
+        ToolKind.FillForm -> FormOptions(viewModel, onPick)
+        ToolKind.Flatten -> ToolPanel(R.string.tool_flatten, { viewModel.run(FlattenRunner) }) {
+            OptionNote(R.string.flatten_note)
+        }
+        else -> MarkOptions(viewModel, onPick)
     }
 }
 

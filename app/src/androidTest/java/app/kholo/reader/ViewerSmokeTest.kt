@@ -1,6 +1,7 @@
 package app.kholo.reader
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -15,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.kholo.reader.open.INTERNAL_VIEWER
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
@@ -75,7 +77,7 @@ class ViewerSmokeTest {
 
     private fun opensAndScrolls(name: String, mime: String) {
         val intent = Intent(Intent.ACTION_VIEW)
-            .setClass(app, ViewerActivity::class.java)
+            .setComponent(ComponentName(app, INTERNAL_VIEWER))
             .setDataAndType(uriFor(name), mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ActivityScenario.launch<ViewerActivity>(intent).use { scenario ->

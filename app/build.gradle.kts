@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
+}
+
+/**
+ * Asli upload key `keystore.properties` me (gitignored; storeFile, storePassword, keyAlias, keyPassword). File na ho
+ * to release debug key se banti hai, sirf apne phone par testing ke liye. Play par kabhi debug wali mat bhejna.
+ */
+val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
+    Properties().apply { file.inputStream().use(::load) }
 }
 
 android {
@@ -16,10 +26,10 @@ android {
         targetSdk = 36
         // Har nayi build jo phone ya tester tak jaye, isme +1. Report me yahi dikhta hai, isse pata chalta hai ki
         // problem purane version ki hai ya naye ki.
-        versionCode = 10
-        versionName = "0.1.9"
+        versionCode = 12
+        versionName = "0.1.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Docvue server (D:\PDF-opener-usage-worker), aakhir me / nahi. Bug report "/report" par, debug aur release dono se.
+        // Docvue server (D:\app-server, settings apps\docvue\wrangler.jsonc), aakhir me / nahi. Bug report "/report" par, debug aur release dono se.
         // Usage ginti sirf release se jati hai (AppContainer), taaki testing ginti me na jude.
         buildConfigField("String", "SERVER_URL", "\"https://docvue-usage.docvue.workers.dev\"")
     }
@@ -27,6 +37,17 @@ android {
     androidResources {
         generateLocaleConfig = false
         localeFilters += listOf("en", "hi")
+    }
+
+    signingConfigs {
+        if (uploadKey != null) {
+            create("upload") {
+                storeFile = file(uploadKey.getProperty("storeFile"))
+                storePassword = uploadKey.getProperty("storePassword")
+                keyAlias = uploadKey.getProperty("keyAlias")
+                keyPassword = uploadKey.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -37,8 +58,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Sirf local testing ke liye. Asli release key M4 me user ke saath tay hogi.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (uploadKey != null) "upload" else "debug")
         }
     }
 
@@ -108,6 +128,8 @@ dependencies {
     implementation(libs.mlkit.document.scanner)
     implementation(libs.mlkit.text.devanagari)
     implementation(libs.mlkit.genai.summarization)
+    implementation(libs.mlkit.code.scanner)
+    implementation(libs.mlkit.barcode)
     implementation(libs.play.app.update)
 
     debugImplementation(libs.compose.ui.tooling)

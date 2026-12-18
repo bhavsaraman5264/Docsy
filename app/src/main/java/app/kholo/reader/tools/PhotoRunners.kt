@@ -13,12 +13,12 @@ internal const val ID_CARD_SIDES = 2
 /** Form photo par date isi tarah likhi jati hai, phone ki bhasha kuch bhi ho. */
 private const val CAPTION_DATE = "dd-MM-yyyy"
 
-/** Photos to PDF aur Scan: har photo ek page. */
-internal class PhotosRunner(override val suffix: String) : ToolRunner {
+/** Photos to PDF aur Scan: har photo ek page. [book] me kitab ki khuli photo do page banti hai. */
+internal class PhotosRunner(override val suffix: String, private val book: Boolean = false) : ToolRunner {
     override fun run(job: ToolJob, progress: ToolProgress): ToolOutput {
         val out = job.newFile()
         progress(0, 1)
-        job.pdf.photosToPdf(job.inputs.map(job::opener), out, progress)
+        job.pdf.photosToPdf(job.inputs.map(job::opener), out, progress, book = book)
         return ToolOutput(out)
     }
 }

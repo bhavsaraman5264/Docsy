@@ -3,6 +3,7 @@ package app.kholo.reader
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.Process
 import app.kholo.reader.core.AppContainer
 import app.kholo.reader.core.log.AppLog
 import app.kholo.reader.core.log.FrozenFrames
@@ -20,6 +21,9 @@ class KholoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // PDF viewer ki service (androidx.pdf) alag band process me chalti hai, jahan files aur SharedPreferences
+        // mana hain. Wahan app ka kuch nahi chahiye, aur kuch chalaya to service hi gir jati hai.
+        if (Process.isIsolated()) return
         // Bug report ke liye safe events. `d` isme nahi jata.
         val reportBuffer = RingBufferTree(REPORT_EVENT_CAPACITY, LogLevel.I)
         val hooks = DebugHooksImpl()
@@ -43,6 +47,7 @@ class KholoApp : Application() {
                 onAllClosed = { container.appUpdater.onAllScreensClosed() },
             ),
         )
+        registerActivityLifecycleCallbacks(container.appLock)
         // 700 ms se lamba atka frame report ke events me, taaki pata chale app kahan atki.
         registerActivityLifecycleCallbacks(FrozenFrames())
     }

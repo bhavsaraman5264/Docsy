@@ -8,4 +8,6 @@ data class HomeUiState(
     val recents: List<RecentFile> = emptyList(),
     val favorites: List<RecentFile> = emptyList(),
     val pendingCrash: Boolean = false,
+    /** User ke banaye folder, Recent ke upar chips me. */
+    val folders: List<String> = emptyList(),
 )

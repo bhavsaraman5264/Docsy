@@ -28,11 +28,21 @@ class RecentsRepository(private val store: DataStore<Preferences>) {
 
     suspend fun remove(uri: String) = update { list -> list.filterNot { it.uri == uri } }
 
+    /** File ka naam ya link badla (rename): wahi entry, naya link aur naam. */
+    suspend fun renamed(uri: String, newUri: String, newName: String) = update { list ->
+        list.map { if (it.uri == uri) it.copy(uri = newUri, name = newName) else it }
+    }
+
+    /** File ko app ke kisi folder me rakho. Khaali naam matlab folder se bahar. */
+    suspend fun moveToFolder(uri: String, folder: String) = update { list ->
+        list.map { if (it.uri == uri) it.copy(folder = folder) else it }
+    }
+
     suspend fun toggleFavorite(uri: String) = update { it.toggleFavorite(uri, System.currentTimeMillis()) }
 
-    /** Jo file ab nahi khulti wo recent se hat jaye, par user ka favorite chupchaap na mite. */
+    /** Jo file ab nahi khulti wo recent se hat jaye, par user ka favorite ya folder chupchaap na mite. */
     suspend fun removeUnavailable(uri: String) = update { list ->
-        list.filterNot { it.uri == uri && !it.favorite }
+        list.filterNot { it.uri == uri && !it.favorite && it.folder.isEmpty() }
     }
 
     private suspend fun update(change: (List<RecentFile>) -> List<RecentFile>) {

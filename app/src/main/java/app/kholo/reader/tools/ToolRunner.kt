@@ -12,6 +12,9 @@ internal const val PDF_MIME = "application/pdf"
 internal const val TEXT_MIME = "text/plain"
 internal const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 internal const val JPEG_MIME = "image/jpeg"
+internal const val PNG_MIME = "image/png"
+internal const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+internal const val PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
 /**
  * Ek tool ka asli kaam. ViewModel sirf screen ki state, files aur galti ka message sambhalta hai, isliye naya tool

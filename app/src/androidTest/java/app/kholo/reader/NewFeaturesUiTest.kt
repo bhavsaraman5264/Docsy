@@ -1,5 +1,6 @@
 package app.kholo.reader
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -22,6 +23,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.kholo.reader.open.INTERNAL_VIEWER
 import app.kholo.reader.settings.SettingsRepository
 import app.kholo.reader.speech.ReadAloudService
 import app.kholo.reader.speech.ReadAloudState
@@ -47,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val WAIT_MS = 60_000L
+private const val KILL_SETTLE_MS = 2_000L
 private const val TAG = "NewFeaturesUi"
 
 /**
@@ -140,7 +143,7 @@ class NewFeaturesUiTest {
 
     private fun viewerScenario(uri: Uri, block: (ActivityScenario<ViewerActivity>) -> Unit) {
         val intent = Intent(Intent.ACTION_VIEW)
-            .setClass(app, ViewerActivity::class.java)
+            .setComponent(ComponentName(app, INTERNAL_VIEWER))
             .setDataAndType(uri, "application/pdf")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ActivityScenario.launch<ViewerActivity>(intent).use(block)
@@ -182,6 +185,24 @@ class NewFeaturesUiTest {
             assertTrue(!exists(text(R.string.read_aloud_ask)))
             tapIcon(text(R.string.read_aloud_stop))
         }
+    }
+
+    private fun shell(command: String): String =
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).let { fd ->
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use { it.readText().trim() }
+        }
+
+    private fun enginePid() = shell("pidof ${app.packageName}:androidx.pdf.service.PdfDocumentServiceImpl")
+
+    /** Kam RAM wala phone band PDF ka engine maar deta hai. Agli PDF tab bhi khulni chahiye, atakni nahi. */
+    @Test
+    fun nextPdfOpensAfterThePhoneKillsThePdfEngine() {
+        viewer(shared(textPdf("first.pdf"))) { awaitIcon(text(R.string.read_aloud)) }
+        val before = enginePid()
+        shell("am kill-all")
+        Thread.sleep(KILL_SETTLE_MS)
+        assertTrue("engine was not killed", before.isEmpty() || enginePid() != before)
+        viewer(shared(textPdf("second.pdf"))) { awaitIcon(text(R.string.read_aloud)) }
     }
 
     @Test

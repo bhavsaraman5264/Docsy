@@ -15,13 +15,16 @@ enum class ToolInputType(val suffix: String, val label: String, val mimes: Array
     Word(".docx", "DOC", arrayOf(DOCX_MIME, DOC_MIME, ANY_BINARY_MIME)),
     Text(".txt", "TXT", arrayOf("text/plain")),
     Image(".jpg", "JPG", arrayOf("image/*")),
+    Sheet(".xlsx", "XLS", arrayOf(XLSX_MIME, "application/vnd.ms-excel", "text/csv", "text/*", ANY_BINARY_MIME)),
+    Slides(".pptx", "PPT", arrayOf(PPTX_MIME, "application/vnd.ms-powerpoint", ANY_BINARY_MIME)),
 }
 
-enum class ToolGroup(@param:StringRes val title: Int) {
-    Pdf(R.string.tools_group_pdf),
-    Convert(R.string.tools_group_convert),
-    Word(R.string.tools_group_word),
-    Photo(R.string.tools_group_photo),
+/** [tone] us section ke panel aur icons ka rang, taaki rang dekh kar hi section pehchana jaye. */
+enum class ToolGroup(@param:StringRes val title: Int, val tone: ToolTone) {
+    Pdf(R.string.tools_group_pdf, ToolTone.Red),
+    Convert(R.string.tools_group_convert, ToolTone.Teal),
+    Word(R.string.tools_group_word, ToolTone.Blue),
+    Photo(R.string.tools_group_photo, ToolTone.Green),
 }
 
 /** Yahan ka order hi Tools tab ka order hai. Row ka akela aakhri tool poori chaudai leta hai. */
@@ -38,6 +41,10 @@ enum class ToolKind(
     Extract(R.string.tool_extract, R.string.tool_extract_hint, R.drawable.ic_extract, ToolGroup.Pdf),
     Lock(R.string.tool_lock, R.string.tool_lock_hint, R.drawable.ic_lock, ToolGroup.Pdf),
     Unlock(R.string.tool_unlock, R.string.tool_unlock_hint, R.drawable.ic_lock_open, ToolGroup.Pdf),
+    Sign(R.string.tool_sign, R.string.tool_sign_hint, R.drawable.ic_sign, ToolGroup.Pdf),
+    FillForm(R.string.tool_fill_form, R.string.tool_fill_form_hint, R.drawable.ic_form, ToolGroup.Pdf),
+    EditPdf(R.string.tool_edit_pdf, R.string.tool_edit_pdf_hint, R.drawable.ic_edit, ToolGroup.Pdf),
+    HideDetails(R.string.tool_hide, R.string.tool_hide_hint, R.drawable.ic_hide, ToolGroup.Pdf),
     Organize(R.string.tool_organize, R.string.tool_organize_hint, R.drawable.ic_swap, ToolGroup.Pdf),
     Watermark(R.string.tool_watermark, R.string.tool_watermark_hint, R.drawable.ic_watermark, ToolGroup.Pdf),
     RemoveWatermark(
@@ -48,6 +55,9 @@ enum class ToolKind(
     ),
     PageNumbers(R.string.tool_page_numbers, R.string.tool_page_numbers_hint, R.drawable.ic_numbers, ToolGroup.Pdf),
     Repair(R.string.tool_repair, R.string.tool_repair_hint, R.drawable.ic_check, ToolGroup.Pdf),
+    Flatten(R.string.tool_flatten, R.string.tool_flatten_hint, R.drawable.ic_layers, ToolGroup.Pdf),
+    PageSize(R.string.tool_page_size, R.string.tool_page_size_hint, R.drawable.ic_crop, ToolGroup.Pdf),
+    Compare(R.string.tool_compare, R.string.tool_compare_hint, R.drawable.ic_compare, ToolGroup.Pdf),
     PdfToWord(R.string.tool_pdf_to_word, R.string.tool_pdf_to_word_hint, R.drawable.ic_description, ToolGroup.Convert),
     WordToPdf(
         R.string.tool_word_to_pdf,
@@ -64,6 +74,22 @@ enum class ToolKind(
         ToolInputType.Text,
     ),
     Text(R.string.tool_text, R.string.tool_text_hint, R.drawable.ic_description, ToolGroup.Convert),
+    ExcelToPdf(
+        R.string.tool_excel_to_pdf,
+        R.string.tool_excel_to_pdf_hint,
+        R.drawable.ic_table,
+        ToolGroup.Convert,
+        ToolInputType.Sheet,
+    ),
+    PdfToExcel(R.string.tool_pdf_to_excel, R.string.tool_pdf_to_excel_hint, R.drawable.ic_table, ToolGroup.Convert),
+    PptToPdf(
+        R.string.tool_ppt_to_pdf,
+        R.string.tool_ppt_to_pdf_hint,
+        R.drawable.ic_slides,
+        ToolGroup.Convert,
+        ToolInputType.Slides,
+    ),
+    PdfToPpt(R.string.tool_pdf_to_ppt, R.string.tool_pdf_to_ppt_hint, R.drawable.ic_slides, ToolGroup.Convert),
     ScanToWord(
         R.string.tool_scan_to_word,
         R.string.tool_scan_to_word_hint,
@@ -106,6 +132,14 @@ enum class ToolKind(
         ToolGroup.Photo,
         ToolInputType.Image,
     ),
+    ImageTools(
+        R.string.tool_image_tools,
+        R.string.tool_image_tools_hint,
+        R.drawable.ic_crop,
+        ToolGroup.Photo,
+        ToolInputType.Image,
+    ),
+    QrScan(R.string.tool_qr, R.string.tool_qr_hint, R.drawable.ic_qr, ToolGroup.Photo, ToolInputType.Image),
     ;
 
     /** Word file lene wala Word tool. */
@@ -118,16 +152,18 @@ enum class ToolKind(
             this == Merge ||
             this == IdCard ||
             this == ScanToWord ||
-            this == MergeWord
+            this == MergeWord ||
+            this == Compare ||
+            this == ImageTools
 
     /** Kai file chun kar jodne wale tools: file picker ek saath kai file deta hai. */
-    val joinsFiles: Boolean get() = this == Merge || this == MergeWord
+    val joinsFiles: Boolean get() = this == Merge || this == MergeWord || this == Compare
 
     /** ID card ke do hi hisse hain. Photos me bhi had hai, taaki 500 photo ek saath memory me na aayen. */
     val maxInputs: Int
         get() = when (this) {
-            IdCard -> ID_CARD_SIDES
-            Photos, Scan, ScanToWord -> MAX_PHOTOS
+            IdCard, Compare -> ID_CARD_SIDES
+            Photos, Scan, ScanToWord, ImageTools -> MAX_PHOTOS
             else -> Int.MAX_VALUE
         }
 
@@ -152,6 +188,9 @@ enum class ToolKind(
      */
     val countsPagesFirst: Boolean get() = input == ToolInputType.Pdf && this != Unlock && this != Repair
 
+    /** Page par text, photo, sign ya dabba lagane wale tools: inme file ki jagah page ka editor dikhta hai. */
+    val editsPage: Boolean get() = this == Sign || this == EditPdf || this == HideDetails
+
     /** Sirf chhota karne wale tools me "pehle aur baad ka size" ka matlab hai. Baaki me file hi doosri hai. */
     val comparesSize: Boolean get() = this == Compress || this == ShrinkPhoto || this == CompressWord
 
@@ -166,6 +205,10 @@ enum class ToolKind(
             PdfToImages -> "PDF" to "JPG"
             ScanToWord -> "JPG" to "DOC"
             WordToImages -> "DOC" to "JPG"
+            ExcelToPdf -> "XLS" to "PDF"
+            PdfToExcel -> "PDF" to "XLS"
+            PptToPdf -> "PPT" to "PDF"
+            PdfToPpt -> "PDF" to "PPT"
             else -> null
         }
 
@@ -173,10 +216,12 @@ enum class ToolKind(
         get() = when (this) {
             Compress, Extract, CompressWord -> ToolTone.Orange
             Merge, MergeWord -> ToolTone.Blue
-            Organize, CleanWord -> ToolTone.Plum
-            Lock -> ToolTone.Red
+            Organize, CleanWord, Sign, EditPdf -> ToolTone.Plum
+            Lock, HideDetails -> ToolTone.Red
             Unlock, Scan, CleanScan, Repair, ScanToWord, UnlockWord -> ToolTone.Green
-            Watermark, RemoveWatermark, PageNumbers -> ToolTone.Blue
+            Watermark, RemoveWatermark, PageNumbers, Compare -> ToolTone.Blue
+            PageSize, ImageTools -> ToolTone.Orange
+            QrScan -> ToolTone.Plum
             IdCard -> ToolTone.Plum
             else -> ToolTone.Teal
         }

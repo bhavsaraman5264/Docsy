@@ -11,10 +11,12 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEditable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -160,7 +162,8 @@ class ToolsUiTest {
         val file = File(app.cacheDir, "open/tiny.jpg").apply { parentFile?.mkdirs() }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         run(ToolKind.ShrinkPhoto, shared(file)) {
-            awaitText(text(R.string.tool_target_size))
+            // Shrink photo me ab exam ke preset hain, "Target size" nahi. Pehle se 50 KB chuna hota hai.
+            awaitText(text(R.string.photo_for_size))
             tap(text(R.string.tool_shrink_photo))
             finishes("shrink")
             rule.onNode(hasText(text(R.string.compress_already_small))).assertExists()
@@ -175,6 +178,44 @@ class ToolsUiTest {
             shot("lock-form")
             tap(text(R.string.tool_lock))
             finishes("lock")
+        }
+    }
+
+    @Test
+    fun editPdfPutsAWhiteBoxAndSaves() {
+        run(ToolKind.EditPdf, fixture("simple.pdf")) {
+            awaitText(text(R.string.place_white))
+            tap(text(R.string.place_white))
+            awaitText(text(R.string.place_white_note))
+            tap(text(R.string.action_save))
+            finishes("edit")
+        }
+    }
+
+    @Test
+    fun hideDetailsBlacksOutAndSaves() {
+        run(ToolKind.HideDetails, fixture("simple.pdf")) {
+            awaitText(text(R.string.place_black))
+            tap(text(R.string.place_black))
+            // Chuna hua dabba hataya ja sakta hai.
+            awaitText(text(R.string.action_remove))
+            tap(text(R.string.action_save))
+            finishes("hide")
+        }
+    }
+
+    @Test
+    fun fillFormOnAPdfWithoutBoxesPointsToAddText() {
+        run(ToolKind.FillForm, fixture("simple.pdf")) { awaitText(text(R.string.form_none)) }
+    }
+
+    @Test
+    fun flattenWithoutAFormStillSavesACopy() {
+        run(ToolKind.Flatten, fixture("simple.pdf")) {
+            awaitText(text(R.string.flatten_note))
+            tap(text(R.string.tool_flatten))
+            finishes("flatten")
+            awaitText(text(R.string.flatten_none))
         }
     }
 
@@ -211,15 +252,28 @@ class ToolGridUiTest {
     @get:Rule
     val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
+    private fun grid(dark: Boolean, onTool: (ToolKind) -> Unit = {}) = rule.setContent {
+        app.kholo.reader.ui.theme.KholoTheme(darkTheme = dark) { ToolGrid(onTool, uses = emptyMap()) }
+    }
+
     @Test
     fun everyToolIsReachableAndOpens() {
         var opened: ToolKind? = null
-        rule.setContent { app.kholo.reader.ui.theme.KholoTheme(darkTheme = false) { ToolGrid { opened = it } } }
+        grid(dark = false) { opened = it }
         val context = rule.activity
         val dir = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
         rule.waitForIdle()
         rule.onRoot().captureToImage().asAndroidBitmap().let { image ->
             File(dir, "grid-top.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        // Band panel me sirf ek line hoti hai: pehle har "See all" kholo.
+        val seeAll = hasText(context.getString(R.string.tools_see_all, 0).substringBefore('0'), substring = true)
+        repeat(ToolGroup.entries.size) {
+            if (rule.onAllNodes(seeAll).fetchSemanticsNodes().isNotEmpty()) {
+                rule.onNode(hasScrollAction()).performScrollToNode(seeAll)
+                rule.onAllNodes(seeAll).onFirst().performClick()
+                rule.waitForIdle()
+            }
         }
         for (tool in ToolKind.entries) {
             val title = context.getString(tool.title)
@@ -234,8 +288,18 @@ class ToolGridUiTest {
     }
 
     @Test
+    fun hinglishSearchFindsTheTool() {
+        var opened: ToolKind? = null
+        grid(dark = false) { opened = it }
+        rule.onNode(hasSetTextAction()).performTextInput("jodo")
+        val merge = rule.activity.getString(R.string.tool_merge)
+        rule.onNode(hasText(merge) and hasClickAction()).performClick()
+        rule.runOnIdle { assertTrue(opened == ToolKind.Merge) }
+    }
+
+    @Test
     fun darkThemeGrid() {
-        rule.setContent { app.kholo.reader.ui.theme.KholoTheme(darkTheme = true) { ToolGrid {} } }
+        grid(dark = true)
         val dir = File(rule.activity.getExternalFilesDir(null), "shots").apply { mkdirs() }
         rule.waitForIdle()
         rule.onRoot().captureToImage().asAndroidBitmap().let { image ->

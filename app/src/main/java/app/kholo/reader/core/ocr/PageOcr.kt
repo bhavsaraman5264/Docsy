@@ -50,6 +50,22 @@ class PageOcr(private val context: Context) : AutoCloseable {
         recognize(page, 0, side).textBlocks.map { block -> block.lines.joinToString(" ") { fixEnglishI(it.text) } }
     }
 
+    /**
+     * Har line ke shabd aur unki jagah, page ke hisse (0..1) me. Aadhaar jaise number dhoondh kar chhupane ke liye.
+     * Shabd ka dabba ghumaye gaye page ka nahi, isliye [turn] nahi hai.
+     */
+    fun words(page: Bitmap, side: Int = OCR_SIDE): List<List<OcrWord>>? = guarded {
+        val scale = minOf(1f, side.toFloat() / maxOf(page.width, page.height))
+        val width = page.width * scale
+        val height = page.height * scale
+        recognize(page, 0, side).textBlocks.flatMap { it.lines }.map { line ->
+            line.elements.mapNotNull { word ->
+                val box = word.boundingBox ?: return@mapNotNull null
+                OcrWord(word.text, box.left / width, box.top / height, box.width() / width, box.height() / height)
+            }
+        }
+    }
+
     private inline fun <T> guarded(work: () -> T): T? = try {
         work()
     } catch (error: ExecutionException) {
@@ -85,6 +101,9 @@ class PageOcr(private val context: Context) : AutoCloseable {
         synchronized(this) { client?.close() }
     }
 }
+
+/** OCR ka ek shabd. Jagah page ki chaudai aur unchai ke hisse (0..1) me, upar-baayen kone se. */
+data class OcrWord(val text: String, val left: Float, val top: Float, val width: Float, val height: Float)
 
 /** ML Kit ka "model abhi download ho raha hai" wala error. */
 private fun Throwable?.isNotDownloaded(): Boolean = this is MlKitException && errorCode == MlKitException.UNAVAILABLE

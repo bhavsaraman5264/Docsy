@@ -26,15 +26,15 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.kholo.reader.KholoApp
 import app.kholo.reader.R
-import app.kholo.reader.ViewerActivity
 import app.kholo.reader.core.file.CreateDocumentAny
 import app.kholo.reader.core.file.writeTo
+import app.kholo.reader.core.lock.LockedAppTheme
 import app.kholo.reader.core.startSafely
 import app.kholo.reader.core.toast
+import app.kholo.reader.open.IntentParser
 import app.kholo.reader.scan.SmartScanner
 import app.kholo.reader.settings.LanguageStore
 import app.kholo.reader.ui.adaptive.preferHighRefreshRate
-import app.kholo.reader.ui.theme.AppTheme
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +61,7 @@ class ToolsActivity : ComponentActivity() {
         val kind = ToolKind.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_TOOL) } ?: ToolKind.Merge
         val container = (application as KholoApp).container
         setContent {
-            AppTheme(container.settings) {
+            LockedAppTheme(container) {
                 val viewModel: ToolsViewModel = viewModel(
                     factory = viewModelFactory { initializer { ToolsViewModel(kind, container) } },
                 )
@@ -75,7 +75,13 @@ class ToolsActivity : ComponentActivity() {
                 ) { viewModel.addInputs(it) }
                 val pickPhoto = rememberLauncherForActivityResult(
                     ActivityResultContracts.PickVisualMedia(),
-                ) { uri -> uri?.let { viewModel.addInputs(listOf(it)) } }
+                ) { uri ->
+                    when {
+                        uri == null -> Unit
+                        kind == ToolKind.QrScan -> viewModel.readQrPhoto(uri)
+                        else -> viewModel.addInputs(listOf(uri))
+                    }
+                }
                 val pickPhotos = rememberLauncherForActivityResult(
                     ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS),
                 ) { viewModel.addInputs(it) }
@@ -119,7 +125,7 @@ class ToolsActivity : ComponentActivity() {
                 }
                 val pick: () -> Unit = {
                     when (kind) {
-                        ToolKind.Photos -> pickPhotos.launch(
+                        ToolKind.Photos, ToolKind.ImageTools -> pickPhotos.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                         )
                         ToolKind.Scan, ToolKind.IdCard, ToolKind.ScanToWord -> SmartScanner(this).start(
@@ -130,13 +136,23 @@ class ToolsActivity : ComponentActivity() {
                         ToolKind.ShrinkPhoto -> pickPhoto.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                         )
+                        ToolKind.QrScan -> startQrScanner(
+                            activity = this,
+                            onCode = { viewModel.foundQr(listOf(it)) },
+                            onUnavailable = { viewModel.qr.status.value = QrStatus.NotReady },
+                        )
                         else -> (if (kind.joinsFiles) pickMany else pickOne).launch(kind.input.mimes)
                     }
                 }
                 LaunchedEffect(Unit) {
                     if (savedInstanceState == null) {
                         val given = intent.data
-                        if (given != null) viewModel.addInputs(listOf(given)) else pick()
+                        when {
+                            given == null -> pick()
+                            // QR tool ko photo di gayi: seedha usme code padho.
+                            kind == ToolKind.QrScan -> viewModel.readQrPhoto(given)
+                            else -> viewModel.addInputs(listOf(given))
+                        }
                     }
                 }
                 ToolScreen(
@@ -153,6 +169,9 @@ class ToolsActivity : ComponentActivity() {
                         },
                         onShare = ::share,
                         onOpen = ::open,
+                        onPickPhoto = {
+                            pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
                     ),
                 )
             }
@@ -206,7 +225,7 @@ class ToolsActivity : ComponentActivity() {
 
     private fun open(result: ToolResult) {
         val uri = FileProvider.getUriForFile(this, authority, result.file)
-        startSafely(Intent(Intent.ACTION_VIEW, uri, this, ViewerActivity::class.java))
+        startSafely(IntentParser.internalView(this, uri))
     }
 
     companion object {

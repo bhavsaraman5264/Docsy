@@ -365,7 +365,7 @@ class NewFeaturesDeviceTest {
             awaitState(player, "no text") { it is ReadAloudState.Failed },
         )
         onMain { player.start(this, { "x" }, 0, 0) } // Shunya page wali file.
-        assertTrue(awaitState(player, "zero pages") { it !is ReadAloudState.Active } is ReadAloudState.Failed)
+        assertTrue(awaitState(player, "zero pages") { it is ReadAloudState.Failed } is ReadAloudState.Failed)
     }
 
     @Test

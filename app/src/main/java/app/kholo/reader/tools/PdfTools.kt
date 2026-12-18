@@ -192,21 +192,27 @@ class PdfTools(context: Context, private val scratchDir: File) {
         }
     }
 
-    /** Photo padhna aur JPEG banana sabse bhaari hai, isliye woh saath chalta hai. PDF me jodna kram se. */
+    /**
+     * Photo padhna aur JPEG banana sabse bhaari hai, isliye woh saath chalta hai. PDF me jodna kram se. [book] me
+     * kitab ki har chaudi photo do page banti hai, dekho [encodePages].
+     */
     fun photosToPdf(
         photos: List<() -> InputStream?>,
         out: File,
         progress: ToolProgress = NO_PROGRESS,
         workers: Int = PHOTO_WORKERS,
+        book: Boolean = false,
     ) {
         ensureReady()
         PDDocument(memory()).use { doc ->
-            pipeline(photos, workers, { encodePhoto(it, PHOTO_QUALITY) }) { index, photo ->
-                val image = JPEGFactory.createFromByteArray(doc, photo.jpeg)
-                val box = fitPage(photo.width, photo.height)
-                val page = PDPage(box)
-                doc.addPage(page)
-                PDPageContentStream(doc, page).use { it.drawImage(image, 0f, 0f, box.width, box.height) }
+            pipeline(photos, workers, { encodePages(it, PHOTO_QUALITY, book = book) }) { index, pages ->
+                pages.forEach { photo ->
+                    val image = JPEGFactory.createFromByteArray(doc, photo.jpeg)
+                    val box = fitPage(photo.width, photo.height)
+                    val page = PDPage(box)
+                    doc.addPage(page)
+                    PDPageContentStream(doc, page).use { it.drawImage(image, 0f, 0f, box.width, box.height) }
+                }
                 progress(index + 1, photos.size)
             }
             doc.save(out)

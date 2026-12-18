@@ -55,14 +55,42 @@ internal fun Bitmap.flattened(): Bitmap {
 internal class EncodedPhoto(val jpeg: ByteArray, val width: Int, val height: Int)
 
 /** PDF me lagane ke liye photo ka JPEG. Bitmap yahin mit jata hai, sirf bytes bachte hain. */
-internal fun encodePhoto(source: () -> InputStream?, quality: Int, maxSide: Int = MAX_PHOTO_SIDE): EncodedPhoto {
+internal fun encodePhoto(source: () -> InputStream?, quality: Int, maxSide: Int = MAX_PHOTO_SIDE): EncodedPhoto =
+    encodePages(source, quality, maxSide, book = false).first()
+
+/**
+ * [book] me khuli kitab ki photo (chaudi, do page) beech se do page banti hai, baayan pehle. Khadi photo ek hi page
+ * rehti hai, taaki beech me ek-aadh seedhi photo bhi ho to woh na kate.
+ */
+internal fun encodePages(
+    source: () -> InputStream?,
+    quality: Int,
+    maxSide: Int = MAX_PHOTO_SIDE,
+    book: Boolean,
+): List<EncodedPhoto> {
     val decoded = loadPhoto(source, maxSide) ?: throw IOException("unreadable photo")
     val photo = decoded.flattened()
     if (photo !== decoded) decoded.recycle()
     return try {
-        val jpeg = ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.JPEG, quality, it) }
-        EncodedPhoto(jpeg.toByteArray(), photo.width, photo.height)
+        if (book && photo.width > photo.height) {
+            val half = photo.width / 2
+            listOf(0 to half, half to photo.width - half).map { (left, width) ->
+                val page = Bitmap.createBitmap(photo, left, 0, width, photo.height)
+                try {
+                    page.toJpeg(quality)
+                } finally {
+                    page.recycle()
+                }
+            }
+        } else {
+            listOf(photo.toJpeg(quality))
+        }
     } finally {
         photo.recycle()
     }
+}
+
+private fun Bitmap.toJpeg(quality: Int): EncodedPhoto {
+    val jpeg = ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.JPEG, quality, it) }
+    return EncodedPhoto(jpeg.toByteArray(), width, height)
 }

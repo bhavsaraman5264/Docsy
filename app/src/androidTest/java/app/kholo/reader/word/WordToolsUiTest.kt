@@ -1,5 +1,6 @@
 package app.kholo.reader.word
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -26,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.kholo.reader.R
 import app.kholo.reader.ViewerActivity
+import app.kholo.reader.open.INTERNAL_VIEWER
 import app.kholo.reader.tools.ToolKind
 import app.kholo.reader.tools.ToolsActivity
 import app.kholo.reader.tools.ToolsViewModel
@@ -210,7 +212,7 @@ class WordToolsUiTest {
     @Test
     fun wordCountShowsInViewerMenu() {
         val intent = Intent(Intent.ACTION_VIEW)
-            .setClass(app, ViewerActivity::class.java)
+            .setComponent(ComponentName(app, INTERNAL_VIEWER))
             .setDataAndType(fixture("rich.docx"), DOCX_MIME)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ActivityScenario.launch<ViewerActivity>(intent).use {

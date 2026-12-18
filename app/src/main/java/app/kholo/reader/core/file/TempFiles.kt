@@ -9,10 +9,16 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 
 private const val DIR = "open"
 private const val SPACE_MARGIN = 2L
 internal const val COPY_BUFFER = 64 * 1024
+
+/** Kholi ja sakne wali file ki had. Kabhi na khatam hone wali stream (nakli app, `/dev/zero`) phone na bhar de. */
+internal const val MAX_OPEN_BYTES = 2L shl 30
+private const val SPACE_CHECK_EVERY = 64L shl 20
+private const val MIN_FREE_BYTES = 128L shl 20
 
 /** Sirf kholi hui file ke liye private cache. Viewer band hote hi delete, aur app start par safai. */
 class TempFiles(context: Context) {
@@ -30,14 +36,23 @@ class TempFiles(context: Context) {
         val file = newFile(suffix)
         val copied = try {
             appContext.contentResolver.openInputStream(uri)?.use { source ->
-                file.outputStream().use { source.copyTo(it, COPY_BUFFER) }
+                file.outputStream().use { source.copyCapped(it, MAX_OPEN_BYTES, ::ensureFree) }
             }
         } catch (e: IOException) {
             file.delete()
             throw e
         }
-        if (copied == null) throw FileNotFoundException()
+        if (copied == null) {
+            file.delete()
+            throw FileNotFoundException()
+        }
         return file
+    }
+
+    /** Copy ke beech: size pata na ho to bhi phone poora bharne se pehle ruk jaye. */
+    private fun ensureFree() {
+        val free = dir.parentFile?.usableSpace ?: return
+        if (free < MIN_FREE_BYTES) throw OutOfSpace()
     }
 
     private fun checkSpace(knownSize: Long?) {
@@ -66,6 +81,27 @@ class TempFiles(context: Context) {
     }
 
     class OutOfSpace : IOException()
+}
+
+/**
+ * [out] me copy, par [max] bytes se zyada par [SafeZip.TooBig]. Har [SPACE_CHECK_EVERY] par [onChunk], jahan jagah
+ * jaanchi jati hai. Kitne bytes gaye, woh lautata hai.
+ */
+internal fun InputStream.copyCapped(out: OutputStream, max: Long, onChunk: () -> Unit = {}): Long {
+    val buffer = ByteArray(COPY_BUFFER)
+    var total = 0L
+    var nextCheck = SPACE_CHECK_EVERY
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) return total
+        total += read
+        if (total > max) throw SafeZip.TooBig()
+        out.write(buffer, 0, read)
+        if (total >= nextCheck) {
+            onChunk()
+            nextCheck += SPACE_CHECK_EVERY
+        }
+    }
 }
 
 /** Zyada se zyada [max] bytes. `readNBytes` Android 13 se pehle nahi hai. */
